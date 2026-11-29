@@ -372,7 +372,7 @@ or an expired key, the controller logs say which.
 | UniFi Poller | v5.10.2 |
 | Zahlen | 1.31.7-alpine |
 | Talos Linux | v1.14.7 |
-| Kubernetes | v1.36.6 |
+| Kubernetes | v1.36.7 |
 | ArgoCD | v3.5.0 (via Terraform) |
 
 ## 📖 Documentation
