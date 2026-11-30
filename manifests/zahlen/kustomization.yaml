@@ -28,6 +28,9 @@ configMapGenerator:
       - web/index.html
       - web/app.js
       - web/style.css
+      - web/favicon.ico
+      - web/favicon-192.png
+      - web/apple-touch-icon.png
   - name: zahlen-nginx
     files:
       - default.conf=nginx.conf

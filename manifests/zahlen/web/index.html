@@ -3,7 +3,10 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>App-Store-Zahlen</title>
+  <title>Seb-IT · App-Store-Zahlen</title>
+  <link rel="icon" href="favicon.ico" sizes="32x32">
+  <link rel="icon" type="image/png" sizes="192x192" href="favicon-192.png">
+  <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <link rel="stylesheet" href="style.css">
   <script src="app.js" defer></script>
 </head>
@@ -48,6 +51,18 @@
       <div class="chart" id="chart-proceeds"></div>
     </section>
 
+    <section class="card" aria-labelledby="h-refunds">
+      <h2 id="h-refunds">Rückgaben</h2>
+      <p class="card-sub">Erstattete Käufe, gebucht an dem Tag, an dem Apple erstattet, nicht am Kauftag. Downloads oben zählen brutto, der Erlös ist netto nach Rückgaben.</p>
+      <div id="refunds"></div>
+    </section>
+
+    <section class="card" aria-labelledby="h-reviews">
+      <h2 id="h-reviews">Rezensionen und Sterne</h2>
+      <p class="card-sub">Rezensionen mit Text aus App Store Connect, Sternebewertungen je Land aus dem öffentlichen App-Store-Verzeichnis. Beides unabhängig vom Zeitraum, nur „Neu“ folgt ihm. Geantwortet wird in App Store Connect.</p>
+      <div id="reviews"></div>
+    </section>
+
     <section class="card" aria-labelledby="h-ads">
       <h2 id="h-ads">Apple Ads</h2>
       <p class="card-sub">Werbeausgaben je Tag (UTC) aus der Apple Ads Platform API, gegen den Erlös derselben Tage. Installationen zählt Apple Ads selbst, sie stimmen nicht mit den Erst-Downloads oben überein.</p>
@@ -72,7 +87,8 @@
     </section>
 
     <section class="card" aria-labelledby="h-analytics">
-      <h2 id="h-analytics">Herkunft und Kampagnen</h2>
+      <h2 id="h-analytics">Herkunft, Konversion und Nutzung</h2>
+      <p class="card-sub">Aus Apples Analytics-Berichten. Die Downloads je Impression zählen nur Tage, für die Analytics-Daten vorliegen.</p>
       <div id="analytics"></div>
     </section>
 

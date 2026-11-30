@@ -88,7 +88,10 @@ h2 { font-size: 1.15rem; margin: 0 0 4px; font-weight: 620; }
 }
 
 /* Stat tiles */
-.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(155px, 1fr)); gap: 12px; margin-bottom: 16px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; margin-bottom: 16px; }
+/* Four columns on a desktop: the eight headline tiles fill two rows and a
+   four-digit euro amount still fits its tile. */
+@media (min-width: 900px) { .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 .tile, .card { background: var(--surface); border: 1px solid var(--ring); border-radius: 12px; }
 .tile { padding: 14px 16px; }
 .tile .label { color: var(--text-2); font-size: 0.9rem; }
@@ -144,6 +147,34 @@ tfoot td, tfoot th { font-weight: 650; border-bottom: 0; }
 .neg { color: var(--down); }
 .warn { color: var(--down); font-size: 0.9rem; margin: 12px 0; }
 #ads .table-wrap { margin-top: 16px; }
+#refunds .table-wrap + .table-wrap, #analytics .table-wrap + .table-wrap, #reviews .table-wrap { margin-top: 16px; }
+
+/* A tile that leads to its card; it keeps the look of the others. */
+a.tile-link { color: inherit; text-decoration: none; display: block; }
+a.tile-link:hover { border-color: var(--axis); }
+.tile.attention { border-color: var(--down); box-shadow: inset 3px 0 0 var(--down); }
+.tile.attention .value { color: var(--down); }
+
+/* Reviews */
+h3 { font-size: 1rem; margin: 16px 0 8px; font-weight: 620; }
+.inline-filters { margin: 0 0 4px; }
+.reviews-list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr)); gap: 12px; }
+.review { border: 1px solid var(--ring); border-radius: 10px; padding: 12px 14px; background: var(--page); min-width: 0; }
+.review.open { border-color: var(--down); box-shadow: inset 3px 0 0 var(--down); }
+.review-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; }
+.review h4 { margin: 0; font-size: 0.98rem; font-weight: 620; overflow-wrap: anywhere; }
+.stars { color: var(--s4); letter-spacing: 1px; white-space: nowrap; }
+.stars-off { color: var(--grid); }
+.review .meta { color: var(--text-2); font-size: 0.85rem; margin: 2px 0 6px; }
+.review-body { margin: 0 0 8px; white-space: pre-line; overflow-wrap: anywhere; font-size: 0.95rem; }
+.review-foot { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; font-size: 0.85rem; }
+.review-foot a { color: var(--accent); min-height: 32px; display: inline-flex; align-items: center; }
+.chips { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; }
+.chip { border: 1px solid var(--down); color: var(--down); border-radius: 999px; padding: 1px 8px; font-size: 0.8rem; }
+.reviews-more { margin-top: 16px; }
+.reviews-more .reviews-list { margin-top: 8px; }
+.select.inline { flex-direction: row; align-items: center; gap: 8px; }
+.select.inline span { margin: 0; }
 
 .notes ul { margin: 6px 0 0; padding-left: 20px; color: var(--text-2); font-size: 0.9rem; }
 .notes li { margin-bottom: 4px; }
@@ -151,7 +182,7 @@ tfoot td, tfoot th { font-weight: 650; border-bottom: 0; }
 
 @media (max-width: 560px) {
   h1 { font-size: 1.45rem; }
-  .tile .value { font-size: 1.6rem; }
+  .tile .value { font-size: 1.45rem; }
   .card { padding: 14px 12px 10px; }
   .filters { flex-direction: column; align-items: stretch; }
   .seg { display: grid; grid-template-columns: repeat(5, 1fr); }
@@ -160,4 +191,5 @@ tfoot td, tfoot th { font-weight: 650; border-bottom: 0; }
 }
 @media (forced-colors: active) {
   .legend .key, .swatch, .tooltip .t-key { forced-color-adjust: none; border: 1px solid CanvasText; }
+  .review.open, .tile.attention { border-width: 3px; }
 }

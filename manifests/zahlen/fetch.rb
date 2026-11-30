@@ -1,6 +1,7 @@
-# Pulls the App Store Connect reports and the Apple Ads spend of all Seb-IT
-# apps into DATA_DIR/raw and renders DATA_DIR/site/data.json, which the static
-# dashboard reads.
+# Pulls the App Store Connect reports, the written customer reviews, the star
+# ratings per storefront and the Apple Ads spend of all Seb-IT apps into
+# DATA_DIR/raw and renders DATA_DIR/site/data.json, which the static dashboard
+# reads.
 #
 # Standard library only, so it runs on the plain ruby image without a gem
 # install (same reasoning as rpi5-fan: no build chain, no registry).
@@ -51,6 +52,10 @@ $stats = Hash.new(0)
 # kubectl logs shows nothing until the run ends, and nothing at all when the
 # job is killed at its deadline.
 $stdout.sync = true
+
+# Everything read here is UTF-8 (JSON, Apple's reports). A shell without LANG
+# would read it as US-ASCII, and JSON.parse fails on the first umlaut.
+Encoding.default_external = Encoding::UTF_8
 
 def log(msg) = puts("[#{Time.now.utc.strftime('%H:%M:%S')}] #{msg}")
 
@@ -568,6 +573,138 @@ def aggregate_apple_ads(fx)
   [out, campaigns, accounts, unconverted.transform_values { |x| x.round(2) }]
 end
 
+# --- Customer reviews ---------------------------------------------------------
+
+# Written reviews with the developer response, if there is one. The job only
+# reads them; replying happens in App Store Connect, which the page links to.
+# The whole list is fetched on every run, because reviews get edited and
+# deleted and responses change state, and a few hundred reviews are a handful
+# of requests.
+def fetch_reviews(apps)
+  log('Rezensionen ...')
+  apps.each do |app|
+    path = "/v1/apps/#{app[:id]}/customerReviews?limit=200&sort=-createdDate&include=response"
+    data = []
+    included = []
+    while path
+      page = api_json(path)
+      data.concat(page['data'] || [])
+      included.concat(page['included'] || [])
+      path = page.dig('links', 'next')
+    end
+    write_atomic(File.join(RAW, 'reviews', "#{app[:id]}.json"),
+                 JSON.generate({ fetched_at: Time.now.utc.iso8601, data: data, included: included }))
+    $stats[:reviews] += data.size
+  rescue StandardError => e
+    error("Rezensionen #{app[:name]}: #{e.message}")
+  end
+  log("  #{$stats[:reviews]} Rezensionen")
+end
+
+# Reviews carry ISO 3166 alpha-3 territories, the sales reports alpha-2; the
+# page and Intl.DisplayNames work with alpha-2. These are App Store Connect's
+# 175 territories (GET /v1/territories); an unknown code passes through as is.
+TERRITORY_ALPHA2 = %w[
+  AFG:AF AGO:AO AIA:AI ALB:AL ARE:AE ARG:AR ARM:AM ATG:AG AUS:AU AUT:AT AZE:AZ BEL:BE BEN:BJ BFA:BF
+  BGR:BG BHR:BH BHS:BS BIH:BA BLR:BY BLZ:BZ BMU:BM BOL:BO BRA:BR BRB:BB BRN:BN BTN:BT BWA:BW CAN:CA
+  CHE:CH CHL:CL CHN:CN CIV:CI CMR:CM COD:CD COG:CG COL:CO CPV:CV CRI:CR CYM:KY CYP:CY CZE:CZ DEU:DE
+  DMA:DM DNK:DK DOM:DO DZA:DZ ECU:EC EGY:EG ESP:ES EST:EE FIN:FI FJI:FJ FRA:FR FSM:FM GAB:GA GBR:GB
+  GEO:GE GHA:GH GMB:GM GNB:GW GRC:GR GRD:GD GTM:GT GUY:GY HKG:HK HND:HN HRV:HR HUN:HU IDN:ID IND:IN
+  IRL:IE IRQ:IQ ISL:IS ISR:IL ITA:IT JAM:JM JOR:JO JPN:JP KAZ:KZ KEN:KE KGZ:KG KHM:KH KNA:KN KOR:KR
+  KWT:KW LAO:LA LBN:LB LBR:LR LBY:LY LCA:LC LKA:LK LTU:LT LUX:LU LVA:LV MAC:MO MAR:MA MDA:MD MDG:MG
+  MDV:MV MEX:MX MKD:MK MLI:ML MLT:MT MMR:MM MNE:ME MNG:MN MOZ:MZ MRT:MR MSR:MS MUS:MU MWI:MW MYS:MY
+  NAM:NA NER:NE NGA:NG NIC:NI NLD:NL NOR:NO NPL:NP NRU:NR NZL:NZ OMN:OM PAK:PK PAN:PA PER:PE PHL:PH
+  PLW:PW PNG:PG POL:PL PRT:PT PRY:PY QAT:QA ROU:RO RUS:RU RWA:RW SAU:SA SEN:SN SGP:SG SLB:SB SLE:SL
+  SLV:SV SRB:RS STP:ST SUR:SR SVK:SK SVN:SI SWE:SE SWZ:SZ SYC:SC TCA:TC TCD:TD THA:TH TJK:TJ TKM:TM
+  TON:TO TTO:TT TUN:TN TUR:TR TWN:TW TZA:TZ UGA:UG UKR:UA URY:UY USA:US UZB:UZ VCT:VC VEN:VE VGB:VG
+  VNM:VN VUT:VU XKS:XK YEM:YE ZAF:ZA ZMB:ZM ZWE:ZW
+].to_h { |pair| pair.split(':') }.freeze
+
+def utc_iso(stamp) = stamp && Time.iso8601(stamp).utc.iso8601
+
+def aggregate_reviews
+  out = []
+  Dir[File.join(RAW, 'reviews', '*.json')].sort.each do |path|
+    app = File.basename(path, '.json')
+    doc = JSON.parse(File.read(path))
+    responses = Array(doc['included']).select { |i| i['type'] == 'customerReviewResponses' }
+                                      .to_h { |i| [i['id'], i['attributes'] || {}] }
+    doc['data'].each do |r|
+      a = r['attributes'] || {}
+      resp = responses[r.dig('relationships', 'response', 'data', 'id')]
+      out << { id: r['id'], app: app, cc: TERRITORY_ALPHA2.fetch(a['territory'].to_s, a['territory']),
+               rating: a['rating'].to_i, title: a['title'], body: a['body'], nickname: a['reviewerNickname'],
+               created: utc_iso(a['createdDate']),
+               response: resp && { state: resp['state'], modified: utc_iso(resp['lastModifiedDate']) } }
+    end
+  rescue StandardError => e
+    error("Rezensionen #{File.basename(path)}: #{e.message}")
+  end
+  out.sort_by { |r| r[:created].to_s }.reverse
+end
+
+# --- Star ratings per storefront ----------------------------------------------
+
+# App Store Connect has an API for written reviews only, not for the star
+# ratings without text, which are most of them. The public iTunes lookup has
+# the average and the count per storefront, one request per country for all
+# apps at once. Asked only for countries the sales archive has seen, since a
+# rating needs a download first. The lookup allows roughly 20 requests a
+# minute, hence the pause.
+ITUNES_LOOKUP = 'https://itunes.apple.com/lookup'
+LOOKUP_PAUSE = Float(ENV.fetch('LOOKUP_PAUSE', '3'))
+
+def fetch_ratings(apps, countries)
+  log("Sternebewertungen (#{countries.size} Länder) ...")
+  ids = apps.map { |a| a[:id] }.join(',')
+  snapshot = {}
+  countries.sort.each_with_index do |cc, i|
+    sleep(LOOKUP_PAUSE) if i.positive?
+    query = URI.encode_www_form(id: ids, country: cc.downcase, entity: 'software')
+    code, body = http_get("#{ITUNES_LOOKUP}?#{query}", auth: false)
+    if code != 200
+      error("Sternebewertungen #{cc}: HTTP #{code}")
+      next
+    end
+    snapshot[cc] = Array(JSON.parse(body)['results']).each_with_object({}) do |r, h|
+      n = r['userRatingCount'].to_i
+      h[r['trackId'].to_s] = [r['averageUserRating'].to_f.round(2), n] if n.positive?
+    end
+  rescue StandardError => e
+    error("Sternebewertungen #{cc}: #{e.message}")
+  end
+  return if snapshot.empty?
+
+  write_atomic(File.join(RAW, 'ratings', "#{TODAY.iso8601}.json"), JSON.generate(snapshot))
+end
+
+# The latest average and count per country and app, plus every change of the
+# count between two snapshots of the same country, which is what "new ratings
+# in the period" is made of. A country missing from one day's snapshot (a
+# failed request) is compared with its last known state instead of with zero.
+def aggregate_ratings
+  files = Dir[File.join(RAW, 'ratings', '*.json')].sort
+  last = {}
+  changes = []
+  files.each do |path|
+    day = File.basename(path, '.json')
+    JSON.parse(File.read(path)).each do |cc, apps|
+      if last.key?(cc)
+        (apps.keys | last[cc].keys).each do |app|
+          diff = apps.dig(app, 1).to_i - last[cc].dig(app, 1).to_i
+          changes << [day, cc, app, diff] unless diff.zero?
+        end
+      end
+      last[cc] = apps
+    end
+  rescue StandardError => e
+    error("Sternebewertungen #{File.basename(path)}: #{e.message}")
+  end
+  latest = last.flat_map { |cc, apps| apps.map { |app, (avg, n)| [cc, app, avg, n] } }.sort
+  { from: files.first&.then { |f| File.basename(f, '.json') }, to: files.last&.then { |f| File.basename(f, '.json') },
+    latest: latest, changes: changes }
+end
+
 # --- Aggregation --------------------------------------------------------------
 
 # Product type identifiers from Apple's sales report reference. The platform
@@ -595,8 +732,13 @@ def parse_tsv(text)
 end
 
 # Reads one sales report into rows of
-#   [day, app_id, country, ios, mac, other, redownloads, updates, iap, promo, proceeds_eur]
+#   [day, app_id, country, ios, mac, other, redownloads, updates, iap, promo, proceeds_eur,
+#    refunds, refunds_eur]
 # keyed by the report's own Begin Date for daily reports.
+#
+# A refund arrives as negative units on the day Apple books it, not on the day
+# of the purchase. It is counted apart, so downloads and purchases stay gross
+# instead of dipping below zero on a refund day; proceeds stay net, as paid.
 def sales_rows(text, fx, sku_to_app, fallback_day)
   head, rows = parse_tsv(text)
   col = ->(n) { head.index(n) }
@@ -605,7 +747,7 @@ def sales_rows(text, fx, sku_to_app, fallback_day)
   missing = c.select { |_, v| v.nil? }.keys
   raise "Spalten fehlen: #{missing.join(', ')}" unless missing.empty?
 
-  out = Hash.new { |h, k| h[k] = Array.new(8, 0.0) }
+  out = Hash.new { |h, k| h[k] = Array.new(10, 0.0) }
   unconverted = Hash.new(0.0)
   rows.each do |r|
     next if r.size < head.size - 2
@@ -622,7 +764,9 @@ def sales_rows(text, fx, sku_to_app, fallback_day)
     day = (Date.strptime(r[c['Begin Date']], '%m/%d/%Y') rescue fallback_day)
     key = [day.iso8601, app, r[c['Country Code']].strip]
     v = out[key]
-    if FIRST.include?(type)
+    if units.negative?
+      v[8] -= units
+    elsif FIRST.include?(type)
       v[{ ios: 0, mac: 1, other: 2 }[platform(r[c['Device']])]] += units
       v[6] += units unless r[c['Promo Code']].strip.empty?
     elsif REDOWNLOAD.include?(type) then v[3] += units
@@ -636,6 +780,7 @@ def sales_rows(text, fx, sku_to_app, fallback_day)
     amount = eur(fx, proceeds, currency, day)
     if amount
       v[7] += amount
+      v[9] -= amount if units.negative?
     else
       unconverted[currency] += proceeds
     end
@@ -692,7 +837,7 @@ def aggregate_sales(fx, sku_to_app)
   # Yearly totals minus the archived days of the same year leave what happened
   # before the archive started. A yearly report does not split by day, so its
   # rows carry the year's first day and are summed per app.
-  residual = Hash.new { |h, k| h[k] = Array.new(8, 0.0) }
+  residual = Hash.new { |h, k| h[k] = Array.new(10, 0.0) }
   Dir[File.join(RAW, 'sales', 'yearly', '*.tsv.gz')].sort.each do |path|
     year = File.basename(path)[0, 4].to_i
     rows, = sales_rows(gunzip(File.binread(path)), fx, sku_to_app, Date.new(year, 1, 1))
@@ -750,8 +895,13 @@ ANALYTICS_DIMENSIONS = {
   'app-downloads-standard' => ['Download Type', 'Source Type'],
   'app-downloads-detailed' => ['Source Type', 'Campaign'],
   'app-store-discovery-and-engagement-standard' => ['Event', 'Source Type'],
-  'app-store-discovery-and-engagement-detailed' => ['Event', 'Campaign']
+  'app-store-discovery-and-engagement-detailed' => ['Event', 'Campaign'],
+  'app-store-installation-and-deletion-standard' => ['Event', 'Download Type'],
+  'app-sessions-standard' => ['Device']
 }.freeze
+# The column that is summed. "Unique Devices" never is: the same device shows
+# up on many days.
+ANALYTICS_COUNT = Hash.new('Counts').merge('app-sessions-standard' => 'Sessions').freeze
 
 def aggregate_analytics
   out = []
@@ -767,7 +917,7 @@ def aggregate_analytics
       sep = text.lines.first.to_s.include?("\t") ? "\t" : ','
       rows = text.lines.map { |l| l.chomp.split(sep, -1).map { |v| v.delete('"') } }
       head = rows.shift || []
-      date_i, count_i = head.index('Date'), head.index('Counts')
+      date_i, count_i = head.index('Date'), head.index(ANALYTICS_COUNT[report])
       dim_i = dims.map { |d| head.index(d) }
       if date_i.nil? || count_i.nil? || dim_i.any?(&:nil?)
         notes << "#{report}: Spalten #{head.first(20).join(', ')}"
@@ -797,7 +947,7 @@ def main
   log("#{apps.size} Apps")
 
   steps = [-> { fetch_all_sales }, -> { fetch_all_finance }, -> { fetch_fx }, -> { fetch_analytics(apps) },
-           -> { fetch_apple_ads }]
+           -> { fetch_apple_ads }, -> { fetch_reviews(apps) }]
   steps.each do |step|
     step.call
   rescue StandardError => e
@@ -808,9 +958,16 @@ def main
   fx = load_fx
   catalog = collect_catalog
   daily, residual, unconverted, daily_days = aggregate_sales(fx, catalog[:sku_to_app])
+  begin
+    fetch_ratings(apps, daily.keys.map { |(_, _, cc)| cc }.uniq.reject(&:empty?))
+  rescue StandardError => e
+    error("#{e.class}: #{e.message}")
+  end
   finance = aggregate_finance(fx, catalog[:iap_to_app])
   analytics, analytics_notes, analytics_files = aggregate_analytics
   ads, ads_campaigns, ads_accounts, ads_unconverted = aggregate_apple_ads(fx)
+  reviews = aggregate_reviews
+  ratings = aggregate_ratings
 
   # Entries are ordered by the first day they show up in any report, so a new
   # app is appended and never takes over the colour of an existing one. Apps
@@ -818,7 +975,7 @@ def main
   # A residual that is only proceeds is conversion noise (the yearly report is
   # converted at one rate, the days at their own), not activity before the
   # archive, and would otherwise move first_seen and with it the colours.
-  residual.select! { |_, v| v[0, 7].any? { |n| n.round != 0 } }
+  residual.select! { |_, v| [*v[0, 7], v[8]].any? { |n| n.round != 0 } }
   first_seen = {}
   seen = ->(id, day) { first_seen[id] = [first_seen[id], day].compact.min }
   residual.each_key { |(year, app)| seen.(app, "#{year}-01-01") }
@@ -846,20 +1003,24 @@ def main
       requests: $stats[:requests]
     },
     apps: entries,
-    # [day, app, country, ios, mac, other, redownloads, updates, iap, promo, proceeds_eur]
-    daily: daily.sort.map { |(d, app, cc), v| [d, app, cc, *v[0, 7].map(&:to_i), v[7].round(2)] },
-    # [year, app, ios, mac, other, redownloads, updates, iap, promo, proceeds_eur]
-    before_archive: residual.sort.map { |(year, app), v| [year, app, *v[0, 7].map(&:round), v[7].round(2)] },
+    # [day, app, country, ios, mac, other, redownloads, updates, iap, promo, proceeds_eur, refunds, refunds_eur]
+    daily: daily.sort.map { |(d, app, cc), v| [d, app, cc, *v[0, 7].map(&:to_i), v[7].round(2), v[8].to_i, v[9].round(2)] },
+    # [year, app, ios, mac, other, redownloads, updates, iap, promo, proceeds_eur, refunds, refunds_eur]
+    before_archive: residual.sort.map { |(year, app), v| [year, app, *v[0, 7].map(&:round), v[7].round(2), v[8].round, v[9].round(2)] },
     finance: finance,
     # [day, app, report, dimension values..., count]
     analytics: analytics,
     # [day, app, campaign, country, spend_eur, impressions, taps, installs, new_downloads]
     ads: ads,
     ads_campaigns: ads_campaigns,
-    ads_accounts: ads_accounts
+    ads_accounts: ads_accounts,
+    reviews: reviews,
+    # latest: [country, app, average, count]; changes: [day, country, app, count difference]
+    ratings: ratings
   }
   write_atomic(File.join(SITE, 'data.json'), JSON.generate(data))
   log("Fertig: #{data[:daily].size} Tageszeilen, #{finance.size} Abrechnungen, #{ads.size} Apple-Ads-Zeilen, " \
+      "#{reviews.size} Rezensionen, #{ratings[:latest].size} Sternezeilen, " \
       "#{$stats[:requests]} Anfragen, #{$errors.size} Fehler")
   exit(1) unless $errors.empty?
 end

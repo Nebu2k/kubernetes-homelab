@@ -1,6 +1,7 @@
 # Guards for fetch.rb. The Apple Ads API user behind the key may also create,
 # change and pause campaigns and move budgets, so the job must never send
-# anything but a read to api.ads.apple.com, and never log a credential.
+# anything but a read to api.ads.apple.com, and never log a credential. The
+# same goes for reviews: the job reads them, replying stays a human's job.
 #
 # Runs the real fetch.rb functions against a stubbed Net::HTTP, so no network
 # and no credentials are needed. .github/scripts/validate.sh runs it in the
@@ -13,6 +14,7 @@ require 'tmpdir'
 
 ENV['ASC_VENDOR_NUMBER'] ||= '0'
 ENV['DATA_DIR'] = Dir.mktmpdir('zahlen-test')
+ENV['LOOKUP_PAUSE'] = '0'
 require_relative 'fetch'
 
 # Every request the code under test sends lands here instead of the network.
@@ -177,6 +179,104 @@ class FetchTest < Minitest::Test
     text = out + $errors.join("\n")
     [*SECRETS.values, TOKEN].each { |s| refute_includes text, s }
     assert_includes text, 'invalid_client'
+  end
+
+  # --- refunds ---
+
+  SALES_HEAD = ['Provider', 'Provider Country', 'SKU', 'Developer', 'Title', 'Version', 'Product Type Identifier', 'Units',
+                'Developer Proceeds', 'Begin Date', 'End Date', 'Customer Currency', 'Country Code', 'Currency of Proceeds',
+                'Apple Identifier', 'Customer Price', 'Promo Code', 'Parent Identifier', 'Subscription', 'Period', 'Category',
+                'CMB', 'Device', 'Supported Platforms', 'Proceeds Reason', 'Preserved Pricing', 'Client', 'Order Type'].freeze
+
+  def sales_line(type, units, proceeds, price, device: 'iPhone')
+    v = SALES_HEAD.to_h { |c| [c, ''] }.merge('SKU' => 'sku', 'Product Type Identifier' => type, 'Units' => units.to_s,
+                                               'Developer Proceeds' => proceeds.to_s, 'Begin Date' => '08/06/2026',
+                                               'Country Code' => 'DE', 'Currency of Proceeds' => 'EUR',
+                                               'Apple Identifier' => '42', 'Customer Price' => price.to_s, 'Device' => device)
+    SALES_HEAD.map { |c| v[c] }.join("\t")
+  end
+
+  # Three purchases and one refund on the same day: downloads stay gross, the
+  # refund is counted apart, proceeds are net as Apple pays them.
+  def test_refund_is_counted_apart_not_netted
+    text = [SALES_HEAD.join("\t"), sales_line('1F', 3, 2.14, 2.99), sales_line('1F', -1, 2.14, -2.99)].join("\n")
+    rows, unconverted = sales_rows(text, { rates: {}, days: [] }, {}, Date.new(2026, 8, 6))
+    v = rows[['2026-08-06', '42', 'DE']]
+    assert_equal 3, v[0], 'iOS downloads must stay gross'
+    assert_equal 1, v[8], 'refunds'
+    assert_in_delta 2.14, v[9], 0.001, 'refunded proceeds, as a positive amount'
+    assert_in_delta 4.28, v[7], 0.001, 'proceeds net of the refund'
+    assert_empty unconverted
+  end
+
+  # --- reviews and ratings: reads only ---
+
+  def review_world(method, host, path, _req)
+    return [405, {}] unless method == 'GET'
+
+    if host == 'itunes.apple.com'
+      cc = path[/country=([a-z]+)/, 1]
+      return [200, { resultCount: 1, results: [{ trackId: 42, averageUserRating: 4.5, userRatingCount: cc == 'de' ? 4 : 0 }] }]
+    end
+    case path
+    when %r{\A/v1/apps/42/customerReviews}
+      [200, { data: [{ id: 'r1', attributes: { rating: 2, territory: 'DEU', createdDate: '2026-11-08T09:09:21-08:00',
+                                               title: 'Hm', body: 'Warum?', reviewerNickname: 'x' },
+                       relationships: { response: { data: { type: 'customerReviewResponses', id: 'p1' } } } },
+                     { id: 'r2', attributes: { rating: 5, territory: 'XXX', createdDate: '2026-11-09T10:00:00Z' },
+                       relationships: { response: { data: nil } } }],
+              included: [{ type: 'customerReviewResponses', id: 'p1',
+                           attributes: { state: 'PUBLISHED', lastModifiedDate: '2026-11-14T03:20:00-08:00' } }],
+              links: {} }]
+    else
+      [404, {}]
+    end
+  end
+
+  def test_reviews_and_ratings_are_only_read
+    FileUtils.rm_rf([File.join(RAW, 'reviews'), File.join(RAW, 'ratings')])
+    FakeNet.handler = method(:review_world)
+    ENV['ASC_KEY_ID'] = 'asc-key-under-test'
+    ENV['ASC_ISSUER_ID'] = 'issuer-under-test'
+    ENV['ASC_KEY_PATH'] = ENV.fetch('APPLE_ADS_KEY_PATH')
+    run_quietly do
+      fetch_reviews([{ id: '42', name: 'App' }])
+      fetch_ratings([{ id: '42', name: 'App' }], %w[DE US])
+    end
+    assert_empty $errors
+    refute_empty FakeNet.log
+    FakeNet.log.each { |m, host, path| assert_equal 'GET', m, "#{m} #{host}#{path}" }
+    assert(FakeNet.log.none? { |_, host, *, auth| host == 'itunes.apple.com' && auth }, 'the public lookup gets no token')
+
+    r1, r2 = aggregate_reviews.sort_by { |r| r[:id] }
+    assert_equal ['DE', 2, '2026-11-08T17:09:21Z'], [r1[:cc], r1[:rating], r1[:created]]
+    assert_equal({ state: 'PUBLISHED', modified: '2026-11-14T11:20:00Z' }, r1[:response])
+    assert_equal ['XXX', nil], [r2[:cc], r2[:response]], 'an unknown territory passes through'
+    # Countries without a single rating stay out of the snapshot.
+    assert_equal({ 'DE' => { '42' => [4.5, 4] }, 'US' => {} },
+                 JSON.parse(File.read(File.join(RAW, 'ratings', "#{TODAY.iso8601}.json"))))
+  end
+
+  def test_territory_table_maps_every_territory_once
+    assert_equal 175, TERRITORY_ALPHA2.size
+    assert_equal TERRITORY_ALPHA2.size, TERRITORY_ALPHA2.values.uniq.size
+    TERRITORY_ALPHA2.each { |a3, a2| assert_match(/\A[A-Z]{3}:[A-Z]{2}\z/, "#{a3}:#{a2}") }
+    assert_equal %w[DE US GB CH AT], %w[DEU USA GBR CHE AUT].map { |c| TERRITORY_ALPHA2[c] }
+  end
+
+  # A country missing from one snapshot (its request failed) must not show up
+  # as everything lost and then everything new.
+  def test_rating_changes_skip_a_missing_country
+    dir = File.join(RAW, 'ratings')
+    FileUtils.rm_rf(dir)
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, '2026-11-01.json'), JSON.generate({ 'DE' => { '42' => [4.0, 10] }, 'US' => { '42' => [5.0, 1] } }))
+    File.write(File.join(dir, '2026-11-02.json'), JSON.generate({ 'US' => { '42' => [5.0, 1] } }))
+    File.write(File.join(dir, '2026-11-03.json'), JSON.generate({ 'DE' => { '42' => [4.1, 12] }, 'US' => { '42' => [4.0, 2] } }))
+    r = aggregate_ratings
+    assert_equal [['2026-11-03', 'DE', '42', 2], ['2026-11-03', 'US', '42', 1]], r[:changes].sort
+    assert_equal [['DE', '42', 4.1, 12], ['US', '42', 4.0, 2]], r[:latest]
+    assert_equal %w[2026-11-01 2026-11-03], [r[:from], r[:to]]
   end
 
   # --- the source, for paths no test exercises ---

@@ -5,6 +5,8 @@
 (() => {
   const NF = new Intl.NumberFormat('de-DE');
   const PCT = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 0 });
+  const PCT1 = new Intl.NumberFormat('de-DE', { style: 'percent', maximumFractionDigits: 1 });
+  const NF1 = new Intl.NumberFormat('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
   const EUR = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR' });
   const EUR0 = new Intl.NumberFormat('de-DE', { style: 'currency', currency: 'EUR', maximumFractionDigits: 0 });
   const DAY = new Intl.DateTimeFormat('de-DE', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'UTC' });
@@ -15,8 +17,9 @@
   let REGION = null;
   try { REGION = new Intl.DisplayNames(['de'], { type: 'region' }); } catch (e) { /* older browser */ }
 
-  // Daily row layout written by fetch.rb.
-  const D = { day: 0, app: 1, cc: 2, ios: 3, mac: 4, other: 5, redl: 6, upd: 7, iap: 8, promo: 9, eur: 10 };
+  // Daily row layout written by fetch.rb. Refunds came later: rows of an older
+  // data.json lack the last two fields, hence the "|| 0" where they are read.
+  const D = { day: 0, app: 1, cc: 2, ios: 3, mac: 4, other: 5, redl: 6, upd: 7, iap: 8, promo: 9, eur: 10, ref: 11, refeur: 12 };
   // Apple Ads row layout; day and app sit where they sit in D, so the chart
   // code takes both kinds of rows.
   const A = { day: 0, app: 1, campaign: 2, cc: 3, eur: 4, imp: 5, taps: 6, inst: 7, newdl: 8 };
@@ -24,13 +27,15 @@
     RUNNING: 'läuft', PAUSED: 'pausiert', ON_HOLD: 'angehalten', LIMITED: 'eingeschränkt',
     DELETED: 'gelöscht', PROCESSING: 'in Bearbeitung', ENABLED: 'aktiv'
   };
+  // Dative for "ggü. den 30 Tagen davor", nominative for "letzte 30 Tage".
   const RANGE_LABEL = { 7: '7 Tagen', 30: '30 Tagen', 90: '90 Tagen', 365: '12 Monaten' };
+  const RANGE_NAME = { 7: '7 Tage', 30: '30 Tage', 90: '90 Tage', 365: '12 Monate' };
   const SLOTS = 8;
 
   let DATA = null;
   let ENTITIES = [];
   let BY_ID = new Map();
-  const state = { range: '30', app: 'all' };
+  const state = { range: '30', app: 'all', cc: 'all' };
 
   // ---------- helpers ----------
 
@@ -95,10 +100,13 @@
     const p = new URLSearchParams(location.hash.slice(1));
     if (['7', '30', '90', '365', 'all'].includes(p.get('range'))) state.range = p.get('range');
     if (p.get('app') && (p.get('app') === 'all' || BY_ID.has(p.get('app')))) state.app = p.get('app');
+    // Checked against the countries on offer when the reviews render.
+    if (/^[A-Za-z]{2,3}$/.test(p.get('land') || '')) state.cc = p.get('land').toUpperCase();
   }
 
   function writeState() {
     const p = new URLSearchParams({ range: state.range, app: state.app });
+    if (state.cc !== 'all') p.set('land', state.cc);
     history.replaceState(null, '', `#${p}`);
   }
 
@@ -114,7 +122,7 @@
     return {
       start, end, n,
       bucket: n <= 90 ? 'day' : 'week',
-      label: `letzte ${RANGE_LABEL[n]}`,
+      label: `letzte ${RANGE_NAME[n]}`,
       prev: prevStart >= first ? { start: prevStart, end: prevEnd } : null
     };
   }
@@ -124,11 +132,12 @@
   }
 
   function sum(list) {
-    const t = { dl: 0, ios: 0, mac: 0, other: 0, redl: 0, upd: 0, iap: 0, promo: 0, eur: 0 };
+    const t = { dl: 0, ios: 0, mac: 0, other: 0, redl: 0, upd: 0, iap: 0, promo: 0, eur: 0, ref: 0, refeur: 0 };
     for (const r of list) {
       t.ios += r[D.ios]; t.mac += r[D.mac]; t.other += r[D.other];
       t.redl += r[D.redl]; t.upd += r[D.upd]; t.iap += r[D.iap];
       t.promo += r[D.promo]; t.eur += r[D.eur];
+      t.ref += r[D.ref] || 0; t.refeur += r[D.refeur] || 0;
     }
     t.dl = t.ios + t.mac + t.other;
     return t;
@@ -160,14 +169,16 @@
 
   // ---------- tiles ----------
 
-  function delta(cur, prev, p, money, neutral) {
+  // invert: more is worse (refunds), so a rise is coloured as a fall.
+  function delta(cur, prev, p, money, neutral, invert) {
     if (!p.prev) return h('div', { class: 'delta' }, state.range === 'all' ? 'Gesamter Zeitraum' : 'Kein Vergleichszeitraum im Archiv');
     const label = `ggü. den ${RANGE_LABEL[p.n]} davor`;
     if (prev === 0 && cur === 0) return h('div', { class: 'delta' }, `unverändert ${label}`);
-    if (prev === 0) return h('div', { class: neutral ? 'delta' : 'delta up' }, `▲ neu, davor ${money ? EUR.format(0) : 0}`);
+    if (prev === 0) return h('div', { class: neutral ? 'delta' : invert ? 'delta down' : 'delta up' }, `▲ neu, davor ${money ? EUR.format(0) : 0}`);
     const change = (cur - prev) / Math.abs(prev);
     // Spend going up is neither good nor bad by itself, so it stays uncoloured.
-    const dir = neutral ? '' : change > 0 ? 'up' : change < 0 ? 'down' : '';
+    const good = invert ? change < 0 : change > 0;
+    const dir = neutral || change === 0 ? '' : good ? 'up' : 'down';
     const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '';
     const sign = change > 0 ? '+' : '';
     return h('div', { class: `delta ${dir}` }, `${arrow} ${sign}${PCT.format(change)} ${label}`.trim(),
@@ -186,7 +197,10 @@
     box.replaceChildren(
       tile('Erst-Downloads', NF.format(cur.dl), `iOS ${NF.format(cur.ios)} · Mac ${NF.format(cur.mac)}${cur.other ? ` · andere ${NF.format(cur.other)}` : ''}`,
         delta(cur.dl, pv.dl, p, false)),
-      tile('Erlös', EUR.format(cur.eur), 'nach Provision, EZB-Kurs', delta(cur.eur, pv.eur, p, true)),
+      tile('Erlös', EUR.format(cur.eur), 'nach Provision und Rückgaben, EZB-Kurs', delta(cur.eur, pv.eur, p, true)),
+      tile('Rückgaben', NF.format(cur.ref),
+        cur.ref ? `${EUR.format(cur.refeur)} erstattet${cur.eur + cur.refeur > 0 ? `, ${PCT1.format(cur.refeur / (cur.eur + cur.refeur))} des Bruttoerlöses` : ''}` : 'keine im Zeitraum',
+        delta(cur.ref, pv.ref, p, false, false, true)),
       tile('Apple Ads', readable ? EUR.format(ads.eur) : '–',
         readable ? [`${NF.format(ads.inst)} Installationen über Werbung`, missingNote()].filter(Boolean).join(' · ') : adsAbsent(),
         readable ? delta(ads.eur, pads.eur, p, true, true) : null),
@@ -194,7 +208,8 @@
         ['Erlös minus Apple Ads', missingNote()].filter(Boolean).join(', '),
         readable ? delta(cur.eur - ads.eur, pv.eur - pads.eur, p, true) : null),
       tile('Updates', NF.format(cur.upd), `erneute Downloads ${NF.format(cur.redl)}`, delta(cur.upd, pv.upd, p, false)),
-      tile('Käufe in Apps', NF.format(cur.iap), `Promo-Codes eingelöst ${NF.format(cur.promo)}`, delta(cur.iap, pv.iap, p, false))
+      tile('Käufe in Apps', NF.format(cur.iap), `Promo-Codes eingelöst ${NF.format(cur.promo)}`, delta(cur.iap, pv.iap, p, false)),
+      reviewTile()
     );
   }
 
@@ -436,29 +451,29 @@
       all.set(b[1], t);
     }
     const shown = ENTITIES.filter((e) => (state.app === 'all' || e.id === state.app) && (per.has(e.id) || all.has(e.id)));
-    const tot = { dl: 0, mac: 0, redl: 0, upd: 0, iap: 0, eur: 0, adl: 0, aeur: 0 };
+    const tot = { dl: 0, mac: 0, redl: 0, upd: 0, iap: 0, eur: 0, ref: 0, adl: 0, aeur: 0 };
     const bodyRows = shown.map((e) => {
       const t = sum(per.get(e.id) || []);
       const a = all.get(e.id) || { dl: 0, eur: 0 };
-      tot.dl += t.dl; tot.mac += t.mac; tot.redl += t.redl; tot.upd += t.upd; tot.iap += t.iap; tot.eur += t.eur;
+      tot.dl += t.dl; tot.mac += t.mac; tot.redl += t.redl; tot.upd += t.upd; tot.iap += t.iap; tot.eur += t.eur; tot.ref += t.ref;
       tot.adl += a.dl; tot.aeur += a.eur;
       return h('tr', {}, appCell(e), h('td', {}, NF.format(t.dl)), h('td', {}, NF.format(t.mac)), h('td', {}, NF.format(t.redl)),
-        h('td', {}, NF.format(t.upd)), h('td', {}, NF.format(t.iap)), h('td', {}, EUR.format(t.eur)),
+        h('td', {}, NF.format(t.upd)), h('td', {}, NF.format(t.iap)), h('td', {}, EUR.format(t.eur)), h('td', {}, NF.format(t.ref)),
         h('td', {}, NF.format(a.dl)), h('td', {}, EUR.format(a.eur)));
     });
     const foot = shown.length > 1 ? h('tr', {}, h('th', { scope: 'row' }, 'Summe'), [tot.dl, tot.mac, tot.redl, tot.upd, tot.iap].map((v) => h('td', {}, NF.format(v))),
-      h('td', {}, EUR.format(tot.eur)), h('td', {}, NF.format(tot.adl)), h('td', {}, EUR.format(tot.aeur))) : null;
+      h('td', {}, EUR.format(tot.eur)), h('td', {}, NF.format(tot.ref)), h('td', {}, NF.format(tot.adl)), h('td', {}, EUR.format(tot.aeur))) : null;
     document.getElementById('table-apps').replaceChildren(table(`Im Zeitraum (${p.label}) und seit Beginn`,
-      ['App', 'Erst-Downloads', 'davon Mac', 'Erneute Downloads', 'Updates', 'Käufe in Apps', 'Erlös', 'Downloads seit Beginn', 'Erlös seit Beginn'],
-      bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 9 }, 'Keine Daten.')), foot));
+      ['App', 'Erst-Downloads', 'davon Mac', 'Erneute Downloads', 'Updates', 'Käufe in Apps', 'Erlös', 'Rückgaben', 'Downloads seit Beginn', 'Erlös seit Beginn'],
+      bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 10 }, 'Keine Daten.')), foot));
   }
 
   function renderCountries(p, list) {
     const per = new Map();
-    const blank = () => ({ dl: 0, eur: 0, ads: 0 });
+    const blank = () => ({ dl: 0, eur: 0, ads: 0, ref: 0 });
     for (const r of list) {
       const t = per.get(r[D.cc]) || blank();
-      t.dl += downloads(r); t.eur += r[D.eur];
+      t.dl += downloads(r); t.eur += r[D.eur]; t.ref += r[D.ref] || 0;
       per.set(r[D.cc], t);
     }
     for (const r of adsRows(p.start, p.end)) {
@@ -473,14 +488,14 @@
     const rest = sorted.slice(15);
     const adsCell = (v) => h('td', {}, adsReadable() ? EUR.format(v) : '–');
     const bodyRows = top.map(([cc, t]) => h('tr', {}, h('th', { scope: 'row' }, country(cc)), h('td', {}, NF.format(t.dl)),
-      h('td', {}, total ? PCT.format(t.dl / total) : '–'), h('td', {}, EUR.format(t.eur)), adsCell(t.ads)));
+      h('td', {}, total ? PCT.format(t.dl / total) : '–'), h('td', {}, EUR.format(t.eur)), h('td', {}, NF.format(t.ref)), adsCell(t.ads)));
     if (rest.length) {
-      const r = rest.reduce((acc, [, t]) => ({ dl: acc.dl + t.dl, eur: acc.eur + t.eur, ads: acc.ads + t.ads }), blank());
+      const r = rest.reduce((acc, [, t]) => ({ dl: acc.dl + t.dl, eur: acc.eur + t.eur, ads: acc.ads + t.ads, ref: acc.ref + t.ref }), blank());
       bodyRows.push(h('tr', {}, h('th', { scope: 'row', class: 'muted' }, `${rest.length} weitere Länder`), h('td', {}, NF.format(r.dl)),
-        h('td', {}, total ? PCT.format(r.dl / total) : '–'), h('td', {}, EUR.format(r.eur)), adsCell(r.ads)));
+        h('td', {}, total ? PCT.format(r.dl / total) : '–'), h('td', {}, EUR.format(r.eur)), h('td', {}, NF.format(r.ref)), adsCell(r.ads)));
     }
     document.getElementById('table-countries').replaceChildren(table(`Nach Erst-Downloads, ${p.label}`,
-      ['Land', 'Erst-Downloads', 'Anteil', 'Erlös', 'Apple Ads'], bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 5 }, 'Keine Daten im Zeitraum.'))));
+      ['Land', 'Erst-Downloads', 'Anteil', 'Erlös', 'Rückgaben', 'Apple Ads'], bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 6 }, 'Keine Daten im Zeitraum.'))));
   }
 
   function renderFinance(p) {
@@ -611,6 +626,179 @@
     box.replaceChildren(...parts);
   }
 
+  // ---------- refunds ----------
+
+  function renderRefunds(p, list) {
+    const box = document.getElementById('refunds');
+    const per = new Map();
+    const blank = () => ({ ref: 0, refeur: 0, eur: 0, allRef: 0, allEur: 0 });
+    const at = (id) => { if (!per.has(id)) per.set(id, blank()); return per.get(id); };
+    for (const r of list) { const t = at(r[D.app]); t.ref += r[D.ref] || 0; t.refeur += r[D.refeur] || 0; t.eur += r[D.eur]; }
+    for (const r of DATA.daily) {
+      if (!(r[D.ref] || 0) || (state.app !== 'all' && r[D.app] !== state.app)) continue;
+      const t = at(r[D.app]); t.allRef += r[D.ref]; t.allEur += r[D.refeur] || 0;
+    }
+    for (const b of DATA.before_archive) {
+      if (!(b[10] || 0) || (state.app !== 'all' && b[1] !== state.app)) continue;
+      const t = at(b[1]); t.allRef += b[10]; t.allEur += b[11] || 0;
+    }
+    const shown = ENTITIES.filter((e) => per.has(e.id) && (per.get(e.id).ref || per.get(e.id).allRef));
+    const share = (t) => (t.eur + t.refeur > 0 && t.refeur ? PCT1.format(t.refeur / (t.eur + t.refeur)) : '–');
+    const tot = blank();
+    const appRows = shown.map((e) => {
+      const t = per.get(e.id);
+      for (const k of Object.keys(tot)) tot[k] += t[k];
+      return h('tr', {}, appCell(e), h('td', {}, NF.format(t.ref)), h('td', {}, t.refeur ? `−${EUR.format(t.refeur)}` : EUR.format(0)),
+        h('td', {}, share(t)), h('td', {}, NF.format(t.allRef)), h('td', {}, t.allEur ? `−${EUR.format(t.allEur)}` : EUR.format(0)));
+    });
+    const appFoot = appRows.length > 1 ? h('tr', {}, h('th', { scope: 'row' }, 'Summe'), h('td', {}, NF.format(tot.ref)),
+      h('td', {}, tot.refeur ? `−${EUR.format(tot.refeur)}` : EUR.format(0)), h('td', {}, share(tot)),
+      h('td', {}, NF.format(tot.allRef)), h('td', {}, tot.allEur ? `−${EUR.format(tot.allEur)}` : EUR.format(0))) : null;
+
+    // Single refunds, newest first. A row is one app, country and day; Apple
+    // does not say which purchase a refund belongs to.
+    const single = list.filter((r) => r[D.ref]).sort((a, b) => (a[D.day] < b[D.day] ? 1 : a[D.day] > b[D.day] ? -1 : 0));
+    const singleRows = single.slice(0, 50).map((r) => {
+      const e = BY_ID.get(r[D.app]);
+      return h('tr', {}, h('th', { scope: 'row' }, fmtDay(r[D.day])), h('td', {}, e ? e.short : r[D.app]), h('td', {}, country(r[D.cc])),
+        h('td', {}, NF.format(r[D.ref])), h('td', {}, `−${EUR.format(r[D.refeur] || 0)}`));
+    });
+    const parts = [];
+    if (!appRows.length) {
+      parts.push(h('p', { class: 'card-sub' }, 'Bisher keine Rückgaben.'));
+    } else {
+      parts.push(h('div', { class: 'table-wrap' }, table(`Pro App, ${p.label} und seit Beginn`,
+        ['App', 'Rückgaben', 'Erstattet', 'Anteil am Bruttoerlös', 'Rückgaben seit Beginn', 'Erstattet seit Beginn'], appRows, appFoot)));
+      parts.push(h('div', { class: 'table-wrap' }, table(`Einzelne Rückgaben, ${p.label}${single.length > 50 ? ' (die letzten 50)' : ''}`,
+        ['Gebucht am', 'App', 'Land', 'Anzahl', 'Erstattet'],
+        singleRows.length ? singleRows : h('tr', {}, h('td', { colspan: 5 }, 'Keine Rückgabe im Zeitraum.')))));
+    }
+    box.replaceChildren(...parts);
+  }
+
+  // ---------- reviews and star ratings ----------
+
+  // App Store Connect's page for ratings and responses of one app; replying
+  // happens there, the dashboard only reads.
+  const ascReviews = (app) => `https://appstoreconnect.apple.com/apps/${encodeURIComponent(app)}/distribution/activity/ios/ratingsResponses`;
+  const QUESTION = /[?？¿؟]/;
+  const RESPONSE_STATE = { PUBLISHED: 'veröffentlicht', PENDING_PUBLISH: 'wartet auf Freigabe' };
+
+  // Why a review may want an answer, or null. Praise is deliberately left
+  // alone, so only a low rating or a question counts, and only while there is
+  // no answer yet or the review was changed after the answer.
+  function reviewNeeds(r) {
+    const reasons = [];
+    if (r.rating <= 3) reasons.push(`${r.rating} ${r.rating === 1 ? 'Stern' : 'Sterne'}`);
+    if (QUESTION.test(`${r.title || ''} ${r.body || ''}`)) reasons.push('Frage im Text');
+    if (!reasons.length) return null;
+    if (!r.response) return reasons.concat('noch keine Antwort');
+    if (r.response.modified && r.created > r.response.modified) return reasons.concat('nach der Antwort geändert');
+    return null;
+  }
+
+  const reviewsAll = () => (DATA.reviews || []).filter((r) => state.app === 'all' || r.app === state.app);
+  const ratingsData = () => DATA.ratings || { latest: [], changes: [] };
+
+  // Weighted over every country, for the app filter.
+  function ratingSummary() {
+    let n = 0; let total = 0; const countries = new Set();
+    for (const [cc, app, avg, count] of ratingsData().latest) {
+      if (state.app !== 'all' && app !== state.app) continue;
+      n += count; total += avg * count; countries.add(cc);
+    }
+    return { n, avg: n ? total / n : null, countries: countries.size };
+  }
+
+  function reviewTile() {
+    const open = reviewsAll().filter(reviewNeeds).length;
+    const r = ratingSummary();
+    return h('a', { class: `tile tile-link${open ? ' attention' : ''}`, href: '#h-reviews' },
+      h('div', { class: 'label' }, 'Rezensionen'),
+      h('div', { class: 'value' }, open ? `${NF.format(open)} offen` : (r.avg ? `${NF1.format(r.avg)} ★` : '–')),
+      h('div', { class: 'detail' }, open
+        ? 'brauchen eine Reaktion'
+        : r.n ? `${NF.format(r.n)} Sternebewertungen in ${NF.format(r.countries)} ${r.countries === 1 ? 'Land' : 'Ländern'}, nichts offen` : 'nichts offen'),
+      h('div', { class: 'delta' }, 'unabhängig vom Zeitraum'));
+  }
+
+  function stars(n) {
+    return h('span', { class: 'stars', role: 'img', 'aria-label': `${n} von 5 Sternen` },
+      h('span', { 'aria-hidden': 'true' }, '★'.repeat(n)), h('span', { class: 'stars-off', 'aria-hidden': 'true' }, '★'.repeat(Math.max(0, 5 - n))));
+  }
+
+  function reviewItem(r) {
+    const e = BY_ID.get(r.app);
+    const reasons = reviewNeeds(r);
+    const resp = r.response
+      ? `Antwort ${RESPONSE_STATE[r.response.state] || r.response.state}${r.response.modified ? ` am ${fmtDay(r.response.modified.slice(0, 10))}` : ''}`
+      : 'ohne Antwort';
+    return h('article', { class: `review${reasons ? ' open' : ''}` },
+      h('div', { class: 'review-head' }, stars(r.rating), h('h4', {}, r.title || 'Ohne Titel')),
+      h('p', { class: 'meta' }, [e ? e.short : r.app, country(r.cc), fmtDay(r.created.slice(0, 10)), r.nickname].filter(Boolean).join(' · ')),
+      r.body ? h('p', { class: 'review-body' }, r.body) : null,
+      h('div', { class: 'review-foot' },
+        reasons ? h('ul', { class: 'chips', 'aria-label': 'Warum hervorgehoben' }, reasons.map((x) => h('li', { class: 'chip' }, x))) : h('span', { class: 'muted' }, resp),
+        h('a', { href: ascReviews(r.app), target: '_blank', rel: 'noopener noreferrer' },
+          reasons ? 'In App Store Connect antworten' : 'In App Store Connect öffnen', h('span', { class: 'skip' }, ' (neues Fenster)'))));
+  }
+
+  function renderReviews(p) {
+    const box = document.getElementById('reviews');
+    const rt = ratingsData();
+    const all = reviewsAll();
+    const inCountry = (cc) => state.cc === 'all' || cc === state.cc;
+
+    // Countries offered in the filter: every one with a rating or a review.
+    const ccs = new Set(all.map((r) => r.cc));
+    for (const [cc, app] of rt.latest) if (state.app === 'all' || app === state.app) ccs.add(cc);
+    const options = [...ccs].sort((a, b) => country(a).localeCompare(country(b), 'de'));
+    if (state.cc !== 'all' && !ccs.has(state.cc)) state.cc = 'all';
+    const select = h('select', { id: 'cc-select' }, h('option', { value: 'all' }, 'Alle Länder'),
+      options.map((cc) => h('option', { value: cc }, country(cc))));
+    select.value = state.cc;
+    select.addEventListener('change', () => { state.cc = select.value; writeState(); renderReviews(period()); });
+    const filter = h('label', { class: 'select inline' }, h('span', {}, 'Land'), select);
+
+    // Per country: star ratings (all of them), new ones in the period, and the
+    // written reviews with the open ones among them.
+    const per = new Map();
+    const at = (cc) => { if (!per.has(cc)) per.set(cc, { n: 0, total: 0, neu: 0, rev: 0, open: 0 }); return per.get(cc); };
+    for (const [cc, app, avg, n] of rt.latest) {
+      if (state.app !== 'all' && app !== state.app) continue;
+      const t = at(cc); t.n += n; t.total += avg * n;
+    }
+    // Counting new ratings needs two snapshots, so it starts a day after the first.
+    const tracking = rt.from && rt.to && rt.from < rt.to;
+    const since = state.range === 'all' ? '' : addDays(rt.to || p.end, -Number(state.range));
+    for (const [day, cc, app, d] of rt.changes || []) {
+      if ((state.app !== 'all' && app !== state.app) || day <= since) continue;
+      at(cc).neu += d;
+    }
+    for (const r of all) { const t = at(r.cc); t.rev += 1; if (reviewNeeds(r)) t.open += 1; }
+    const countryRows = [...per.entries()].filter(([cc]) => inCountry(cc))
+      .sort((a, b) => b[1].open - a[1].open || b[1].n - a[1].n || b[1].rev - a[1].rev)
+      .map(([cc, t]) => h('tr', {}, h('th', { scope: 'row' }, country(cc)), h('td', {}, NF.format(t.n)),
+        h('td', {}, t.n ? NF1.format(t.total / t.n) : '–'), h('td', {}, tracking ? NF.format(t.neu) : '–'),
+        h('td', {}, NF.format(t.rev)), h('td', { class: t.open ? 'neg' : '' }, NF.format(t.open))));
+
+    const open = all.filter((r) => inCountry(r.cc) && reviewNeeds(r));
+    const rest = all.filter((r) => inCountry(r.cc) && !reviewNeeds(r));
+    const parts = [h('div', { class: 'filters inline-filters' }, filter)];
+    parts.push(h('h3', {}, `Brauchen eine Reaktion (${NF.format(open.length)})`));
+    parts.push(open.length ? h('div', { class: 'reviews-list' }, open.map(reviewItem))
+      : h('p', { class: 'card-sub' }, 'Nichts offen: keine Rezension mit höchstens drei Sternen oder einer Frage, die noch auf eine Antwort wartet.'));
+    parts.push(h('div', { class: 'table-wrap' }, table(
+      tracking ? `Sterne und Rezensionen je Land, „Neu“ ${state.range === 'all' ? 'seit Beginn der Zählung' : `in den letzten ${RANGE_LABEL[state.range]}`}` : 'Sterne und Rezensionen je Land',
+      ['Land', 'Sternebewertungen', 'Ø Sterne', 'Neu', 'Rezensionen mit Text', 'Davon offen'],
+      countryRows.length ? countryRows : h('tr', {}, h('td', { colspan: 6 }, 'Keine Bewertungen.')))));
+    if (rest.length) {
+      parts.push(h('details', { class: 'reviews-more' }, h('summary', {}, `Weitere Rezensionen (${NF.format(rest.length)})`),
+        h('div', { class: 'reviews-list' }, rest.map(reviewItem))));
+    }
+    box.replaceChildren(...parts);
+  }
+
   // Apple's dimension values are English; the common ones get a German label.
   const SOURCE = {
     'App Store search': 'Suche im App Store', 'App Store Search': 'Suche im App Store',
@@ -651,6 +839,35 @@
     }
     const evNames = [...new Set([...campaigns.values()].flatMap((c) => Object.keys(c.ev)))].sort();
     const parts = [];
+
+    // Funnel and use per app. First downloads come from the sales reports, but
+    // only on the days the app's analytics cover, so both sides count the same days.
+    const use = new Map();
+    const at = (id) => { if (!use.has(id)) use.set(id, { imp: 0, pv: 0, dl: 0, del: 0, sess: 0, days: new Set() }); return use.get(id); };
+    for (const r of list) {
+      const n = r[r.length - 1];
+      if (r[2] === 'app-store-discovery-and-engagement-standard') {
+        const t = at(r[1]); t.days.add(r[0]);
+        if (r[3] === 'Impression') t.imp += n; else if (r[3] === 'Page view') t.pv += n;
+      } else if (r[2] === 'app-store-installation-and-deletion-standard' && r[3] === 'Delete') {
+        at(r[1]).del += n;
+      } else if (r[2] === 'app-sessions-standard') {
+        at(r[1]).sess += n;
+      }
+    }
+    for (const r of rows(p.start, p.end)) {
+      const t = use.get(r[D.app]);
+      if (t && t.days.has(r[D.day])) t.dl += downloads(r);
+    }
+    const useRows = ENTITIES.filter((e) => use.has(e.id)).map((e) => {
+      const t = use.get(e.id);
+      return h('tr', {}, appCell(e), h('td', {}, NF.format(t.imp)), h('td', {}, NF.format(t.pv)), h('td', {}, NF.format(t.dl)),
+        h('td', {}, t.imp ? PCT1.format(t.dl / t.imp) : '–'), h('td', {}, t.imp ? PCT.format(t.pv / t.imp) : '–'),
+        h('td', {}, NF.format(t.del)), h('td', {}, NF.format(t.sess)));
+    });
+    parts.push(h('div', { class: 'table-wrap' }, table(`Konversion und Nutzung pro App, ${p.label}`,
+      ['App', 'Impressionen', 'Seitenaufrufe', 'Erst-Downloads', 'Downloads je Impression', 'Seitenaufrufe je Impression', 'Löschungen', 'Sitzungen'],
+      useRows.length ? useRows : h('tr', {}, h('td', { colspan: 8 }, 'Keine Analytics-Daten im Zeitraum.')))));
     parts.push(h('div', { class: 'table-wrap' }, table(`Produktseite, ${p.label}`, ['Ereignis', 'Anzahl'],
       events.length ? events.map(([k, n]) => h('tr', {}, h('th', { scope: 'row' }, de(k)), h('td', {}, NF.format(n)))) : h('tr', {}, h('td', { colspan: 2 }, 'Keine Daten im Zeitraum.')))));
     parts.push(h('div', { class: 'table-wrap' }, table(`Downloads nach Herkunft, ${p.label}`, ['Herkunft', 'Downloads'],
@@ -672,6 +889,15 @@
       const years = [...new Set(DATA.before_archive.map((b) => b[0]))].join(', ');
       items.push(`Vor dem ${fmtDay(m.daily_from)} gibt es nur Jahressummen (${years}); sie stecken in den Spalten „seit Beginn“, nicht in den Diagrammen.`);
     }
+    items.push('Rückgaben bucht Apple als negative Einheiten an dem Tag, an dem erstattet wird. Sie zählen hier getrennt: Downloads und Käufe sind brutto, der Erlös ist netto, so wie Apple auszahlt.');
+    const rt = ratingsData();
+    if (rt.to) {
+      items.push(`Sternebewertungen aus dem öffentlichen App-Store-Verzeichnis (iTunes Lookup), Stand ${fmtDay(rt.to)}, nur Länder mit Verkäufen im Tagesarchiv; „neu“ zählt ab dem zweiten Abruf, also ab dem ${fmtDay(addDays(rt.from, 1))}.`);
+    }
+    if ((DATA.reviews || []).length || rt.to) {
+      items.push('Rezensionen mit Text aus App Store Connect, vollständig bei jedem Abruf. Hervorgehoben sind nur Rezensionen mit höchstens drei Sternen oder einer Frage, die noch keine Antwort haben oder nach der Antwort geändert wurden.');
+    }
+    items.push('Löschungen und Sitzungen aus Apples Analytics-Berichten: nur Geräte, die Analysedaten teilen, kleine Werte lässt Apple aus Datenschutzgründen weg. Beides sind Untergrenzen.');
     const bundles = ENTITIES.filter((e) => e.bundle);
     if (bundles.length) items.push(`${bundles.map((e) => e.name).join(', ')}: App-Bündel; Apple teilt den Erlös nicht auf die einzelnen Apps auf.`);
     const unc = Object.entries(m.unconverted_daily || {});
@@ -705,6 +931,8 @@
     renderTiles(p, cur, prev);
     renderChart(document.getElementById('chart-downloads'), 'Erst-Downloads', chartData(p, list, downloads), (v) => NF.format(v), (v) => NF.format(v));
     renderChart(document.getElementById('chart-proceeds'), 'Erlös', chartData(p, list, (r) => r[D.eur]), (v) => EUR.format(v), moneyAxis);
+    renderRefunds(p, list);
+    renderReviews(p);
     renderAds(p);
     renderApps(p, list);
     renderCountries(p, list);
