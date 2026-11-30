@@ -135,7 +135,7 @@ data:
 
       - name: App-Store-Zahlen
         group: Cluster
-        url: "https://zahlen.elmstreet79.de/healthz"
+        url: "https://seb-it.elmstreet79.de/healthz"
         interval: 60s
         conditions:
           - "[STATUS] == 200"

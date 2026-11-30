@@ -7,12 +7,50 @@ metadata:
   namespace: zahlen
   annotations:
     gethomepage.dev/enabled: "true"
-    gethomepage.dev/name: "App-Store-Zahlen"
-    gethomepage.dev/description: "Seb-IT Downloads & Erlöse"
+    gethomepage.dev/name: "Seb-IT Zahlen"
+    gethomepage.dev/description: "Downloads, Erlöse, Rückgaben, Rezensionen"
     gethomepage.dev/group: "Applications"
     gethomepage.dev/icon: "mdi-chart-bar"
     gethomepage.dev/weight: "80"
     gethomepage.dev/pod-selector: "app=zahlen-web"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: seb-it.elmstreet79.de
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: zahlen-web
+                port:
+                  number: 80
+---
+# The former name keeps working for bookmarks: a permanent redirect to the
+# same path on the new one. The browser carries the #range=…&app=… fragment
+# across the redirect by itself.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: old-host-redirect
+  namespace: zahlen
+spec:
+  redirectRegex:
+    regex: '^https?://zahlen\.elmstreet79\.de/(.*)'
+    replacement: 'https://seb-it.elmstreet79.de/${1}'
+    permanent: true
+---
+# A plain Ingress binds to both entry points, so http and https of the old
+# name redirect alike. No homepage annotations, or the tile shows up twice.
+# The backend is never reached; the middleware answers first.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: zahlen-web-old-host
+  namespace: zahlen
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: zahlen-old-host-redirect@kubernetescrd
 spec:
   ingressClassName: traefik
   rules:
