@@ -149,6 +149,20 @@ blocking:
         *.eic.wiseconfig.lgtvcommon.com
         ibis.lgappstv.com
         *.ibis.lgappstv.com
+      # The Apple Ads campaign console (app-ads.apple.com) loads its entire
+      # front end, scripts and styles, from iadcontent.apple.com. Blocked, the
+      # page shows an empty shell: no campaigns, no reports, no switch to
+      # Advanced. api.searchads.apple.com is the Campaign Management API,
+      # searchads.apple.com the console's former name that links still use.
+      # Exact names only, no wildcards.
+      #
+      # Deliberately still blocked: iad.apple.com, iadsdk.apple.com and
+      # iadmoo.apple.com (ad serving and install attribution inside apps) and
+      # advertising.apple.com.
+      - |
+        iadcontent.apple.com
+        api.searchads.apple.com
+        searchads.apple.com
   clientGroupsBlock:
     default:
       - ads
