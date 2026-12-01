@@ -1,5 +1,6 @@
-# Pulls the App Store Connect reports of all Seb-IT apps into DATA_DIR/raw and
-# renders DATA_DIR/site/data.json, which the static dashboard reads.
+# Pulls the App Store Connect reports and the Apple Ads spend of all Seb-IT
+# apps into DATA_DIR/raw and renders DATA_DIR/site/data.json, which the static
+# dashboard reads.
 #
 # Standard library only, so it runs on the plain ruby image without a gem
 # install (same reasoning as rpi5-fan: no build chain, no registry).
@@ -65,17 +66,23 @@ def b64url(bytes) = [bytes].pack('m0').tr('+/', '-_').delete('=')
 
 # ES256 needs the raw r||s signature; OpenSSL hands out DER, so it is unpacked
 # here instead of pulling in a JWT gem.
+def es256_jwt(header, claims, key_path)
+  key = OpenSSL::PKey.read(File.read(key_path))
+  head = b64url(header.merge(alg: 'ES256').to_json)
+  body = b64url(claims.to_json)
+  der = key.sign(OpenSSL::Digest.new('SHA256'), "#{head}.#{body}")
+  sig = OpenSSL::ASN1.decode(der).value.map { |i| i.value.to_s(2).rjust(32, "\0")[-32, 32] }.join
+  "#{head}.#{body}.#{b64url(sig)}"
+end
+
 def asc_token
   return @token if @token && Time.now < @token_until
 
-  key = OpenSSL::PKey.read(File.read(ENV.fetch('ASC_KEY_PATH')))
   now = Time.now.to_i
-  head = b64url({ alg: 'ES256', kid: ENV.fetch('ASC_KEY_ID'), typ: 'JWT' }.to_json)
-  body = b64url({ iss: ENV.fetch('ASC_ISSUER_ID'), iat: now, exp: now + 1200, aud: 'appstoreconnect-v1' }.to_json)
-  der = key.sign(OpenSSL::Digest.new('SHA256'), "#{head}.#{body}")
-  sig = OpenSSL::ASN1.decode(der).value.map { |i| i.value.to_s(2).rjust(32, "\0")[-32, 32] }.join
   @token_until = Time.now + 900
-  @token = "#{head}.#{body}.#{b64url(sig)}"
+  @token = es256_jwt({ kid: ENV.fetch('ASC_KEY_ID'), typ: 'JWT' },
+                     { iss: ENV.fetch('ASC_ISSUER_ID'), iat: now, exp: now + 1200, aud: 'appstoreconnect-v1' },
+                     ENV.fetch('ASC_KEY_PATH'))
 end
 
 # Returns [status, body]. Retries throttling and server errors; everything else
@@ -333,6 +340,234 @@ def fetch_analytics(apps)
   log("  neue Segmente: #{$stats[:analytics_segments]}")
 end
 
+# --- Apple Ads ----------------------------------------------------------------
+
+# Spend per campaign, country and day from the Apple Ads Platform API. The
+# API user behind the key may also create, change and pause campaigns and
+# move budgets, so every call to api.ads.apple.com goes through ads_request,
+# which lets only reads through: GET, and POST to a .../query path (the API
+# queries and reports that way). fetch_test.rb fails on any other call.
+# Revoking the key: see apple-ads-key-unsealed.yaml.example.
+ADS_API = 'https://api.ads.apple.com'
+ADS_TOKEN_URL = 'https://appleid.apple.com/auth/oauth2/token'
+ADS_GET_PATH = %r{\A/v1(?:/[a-z0-9-]+)+\z}
+ADS_QUERY_PATH = %r{\A/v1(?:/[a-z-]+)+/query\z}
+# A finished month is read once; months that ended less than this many days
+# ago are read again, in case Apple settles a day late.
+ADS_REFRESH_DAYS = 7
+
+class AdsWriteRefused < StandardError; end
+
+def ads_read_only?(method, path)
+  case method
+  when :get then ADS_GET_PATH.match?(path)
+  when :post then ADS_QUERY_PATH.match?(path)
+  else false
+  end
+end
+
+# The client secret could be valid for up to 180 days; it is signed fresh on
+# every run instead, so nothing in the cluster expires unnoticed.
+def ads_token
+  return @ads_token if @ads_token && Time.now < @ads_token_until
+
+  client = ENV.fetch('APPLE_ADS_CLIENT_ID')
+  now = Time.now.to_i
+  secret = es256_jwt({ kid: ENV.fetch('APPLE_ADS_KEY_ID') },
+                     { sub: client, iss: ENV.fetch('APPLE_ADS_TEAM_ID'), aud: 'https://appleid.apple.com',
+                       iat: now, exp: now + 600 },
+                     ENV.fetch('APPLE_ADS_KEY_PATH'))
+  uri = URI(ADS_TOKEN_URL)
+  req = Net::HTTP::Post.new(uri)
+  req.set_form_data('grant_type' => 'client_credentials', 'client_id' => client,
+                    'client_secret' => secret, 'scope' => 'searchadsorg')
+  res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 20, read_timeout: 60) { |h| h.request(req) }
+  $stats[:requests] += 1
+  body = (JSON.parse(res.body) rescue {})
+  # Only Apple's error code goes into the message: the request carried the
+  # client ID and the secret, and neither may end up in a log.
+  raise "Apple-Ads-Anmeldung: HTTP #{res.code} #{body['error']}".strip unless res.code == '200' && body['access_token']
+
+  @ads_token_until = Time.now + body.fetch('expires_in', 3600).to_i - 300
+  @ads_token = body['access_token']
+end
+
+# The only way to api.ads.apple.com. Returns [status, parsed body or nil].
+# Paces itself by Retry-After on 429, as Apple's rate limit guide asks.
+def ads_request(method, path, account: nil, body: nil)
+  raise AdsWriteRefused, "#{method.to_s.upcase} #{path}" unless ads_read_only?(method, path)
+
+  uri = URI("#{ADS_API}#{path}")
+  wait = 2
+  5.times do |attempt|
+    req = method == :get ? Net::HTTP::Get.new(uri) : Net::HTTP::Post.new(uri)
+    req['Authorization'] = "Bearer #{ads_token}"
+    req['X-AP-Context'] = "adAccountId=#{account}" if account
+    req['Accept'] = 'application/json'
+    if body
+      req['Content-Type'] = 'application/json'
+      req.body = JSON.generate(body)
+    end
+    begin
+      res = Net::HTTP.start(uri.host, uri.port, use_ssl: true, open_timeout: 20, read_timeout: 120) { |h| h.request(req) }
+    rescue StandardError => e
+      raise if attempt == 4
+
+      log("  Netzwerkfehler (#{e.class}), neuer Versuch")
+      sleep(wait)
+      wait = [wait * 2, 16].min
+      next
+    end
+    $stats[:requests] += 1
+    code = res.code.to_i
+    if (code == 429 || code >= 500) && attempt < 4
+      pause = Integer(res['Retry-After'] || res['RateLimit-Reset'] || wait, exception: false)&.clamp(1, 60) || wait
+      log("  Apple Ads HTTP #{code}, neuer Versuch in #{pause} s")
+      sleep(pause)
+      wait = [wait * 2, 16].min
+      next
+    end
+    return [code, (JSON.parse(res.body) rescue nil)]
+  end
+end
+
+def ads_detail(body)
+  err = body.is_a?(Hash) ? body['error'] : nil
+  return '' unless err.is_a?(Hash)
+
+  [err['code'], err['message'], *Array(err['details']).map { |d| d['message'] }].compact.uniq.join('; ')
+end
+
+# Reports run on UTC days, like the dashboard. Each ad account otherwise has
+# a timezone of its own, and the two accounts here differ.
+def fetch_ads_month(account, from, to, path)
+  rows = []
+  offset = 0
+  loop do
+    code, d = ads_request(:post, '/v1/reports/apps/campaigns/query', account: account,
+                          body: { timeRange: { start: from.iso8601, end: to.iso8601, timeZone: 'UTC', granularity: 'DAILY' },
+                                  groupBy: ['countryOrRegion'], pagination: { offset: offset, pageSize: 1000 } })
+    return :refused if code == 403
+    unless code == 200
+      error("Apple Ads #{account} #{from.strftime('%Y-%m')}: HTTP #{code} #{ads_detail(d)}")
+      return :error
+    end
+
+    page = d.dig('result', 'rows') || []
+    rows.concat(page)
+    offset += page.size
+    break if page.empty? || offset >= d.dig('pagination', 'totalCount').to_i
+  end
+  write_atomic(path, JSON.generate({ from: from.iso8601, to: to.iso8601, fetched_at: Time.now.utc.iso8601, rows: rows }))
+  :fetched
+end
+
+# Every ad account the API user sees, App Store ones read month by month from
+# the account's creation. A refused report (403) leaves the account marked
+# in accounts.json, so the page shows it as unreadable rather than as zero.
+def fetch_apple_ads
+  log('Apple Ads ...')
+  code, acl = ads_request(:get, '/v1/acls')
+  raise "Apple Ads /v1/acls: HTTP #{code} #{ads_detail(acl)}" unless code == 200
+
+  accounts = Array(acl.dig('result', 'acls')).map do |a|
+    id = a.dig('adAccount', 'id').to_s
+    code, d = ads_request(:get, "/v1/ad-accounts/#{id}", account: id)
+    error("Apple Ads Werbekonto #{id}: HTTP #{code} #{ads_detail(d)}") unless code == 200
+    r = code == 200 ? d['result'] || {} : {}
+    { id: id, name: a.dig('adAccount', 'name'), features: Array(r['productFeatures']), currency: r['currency'],
+      timezone: r['timezone'], created: r['creationTime'], status: r['systemStatus'], report: nil }
+  end
+
+  accounts.each do |acc|
+    next unless acc[:features].any? { |f| f.start_with?('APPSTORE_APP') }
+
+    created = (Date.iso8601(acc[:created].to_s[0, 10]) rescue Date.new(FIRST_YEAR, 1, 1))
+    month = Date.new(created.year, created.month, 1)
+    yesterday = TODAY - 1
+    counts = Hash.new(0)
+    while month <= yesterday
+      last = [month.next_month - 1, yesterday].min
+      path = File.join(RAW, 'apple-ads', acc[:id], "#{month.strftime('%Y-%m')}.json")
+      result = if File.exist?(path) && last < TODAY - ADS_REFRESH_DAYS
+                 :cached
+               else
+                 fetch_ads_month(acc[:id], month, last, path)
+               end
+      counts[result] += 1
+      break if result == :refused
+
+      month = month.next_month
+    end
+    acc[:report] = counts[:refused].positive? ? 'refused' : 'ok'
+    error("Apple Ads #{acc[:name]}: Berichte verweigert (HTTP 403)") if counts[:refused].positive?
+    log("  #{acc[:name]}: #{counts.map { |k, v| "#{k}=#{v}" }.join(' ')}")
+  end
+  write_atomic(File.join(RAW, 'apple-ads', 'accounts.json'), JSON.pretty_generate(accounts))
+end
+
+# Reads the archived months into rows of
+#   [day, app, campaign, country, spend_eur, impressions, taps, installs, new_downloads]
+# plus the latest known name and state per campaign. Country is '' for the
+# folded rows that carry impressions only.
+def aggregate_apple_ads(fx)
+  path = File.join(RAW, 'apple-ads', 'accounts.json')
+  return [[], {}, [], {}] unless File.exist?(path)
+
+  accounts = JSON.parse(File.read(path))
+  rows = Hash.new { |h, k| h[k] = Array.new(5, 0.0) }
+  campaigns = {}
+  unconverted = Hash.new(0.0)
+  span = {}
+  Dir[File.join(RAW, 'apple-ads', '*', '*.json')].sort.each do |file|
+    account = File.basename(File.dirname(file))
+    doc = JSON.parse(File.read(file))
+    span[account] = [[span.dig(account, 0), doc['from']].compact.min, [span.dig(account, 1), doc['to']].compact.max]
+    doc['rows'].each do |row|
+      m = row['metadata']
+      app = m['promotedObjectId'].to_s
+      campaigns[m['id'].to_s] = { name: m['name'], app: app, account: account,
+                                  status: m['displayStatus'] || m['status'], deleted: m['deleted'] }
+      # Without granularity the API answers with totals only; DAILY is always
+      # asked for, so this is just the safe reading of a one-day answer.
+      metrics = row['granularMetrics'] || [(row['totalMetrics'] || {}).merge('date' => doc['from'])]
+      metrics.each do |g|
+        # Days without any activity come back as a bare date.
+        next unless g['localSpend'] || g['impressions']
+
+        day = g['date'].to_s[0, 10]
+        v = rows[[day, app, m['id'].to_s, m['countryOrRegion'].to_s]]
+        spend = g.dig('localSpend', 'amount').to_f
+        currency = g.dig('localSpend', 'currency') || 'EUR'
+        amount = spend.zero? ? 0.0 : eur(fx, spend, currency, Date.iso8601(day))
+        if amount then v[0] += amount else unconverted[currency] += spend end
+        v[1] += g['impressions'].to_i
+        v[2] += g['taps'].to_i
+        v[3] += g['totalInstalls'].to_i
+        v[4] += g['totalNewDownloads'].to_i
+      end
+    end
+  rescue StandardError => e
+    error("Apple Ads #{File.basename(file)}: #{e.message}")
+  end
+  # Nine rows in ten are a country with a few impressions and nothing else.
+  # Those fold into one row per day and campaign without a country, which
+  # keeps data.json small; the archive keeps them per country.
+  folded = Hash.new { |h, k| h[k] = Array.new(5, 0.0) }
+  rows.each do |(day, app, campaign, cc), v|
+    quiet = v[0].zero? && v[2].zero? && v[3].zero?
+    key = [day, app, campaign, quiet ? '' : cc]
+    folded[key] = folded[key].zip(v).map(&:sum)
+  end
+  kinds = { 'APPSTORE_APP_MANUAL' => 'Advanced', 'APPSTORE_APP_AUTOMATED' => 'Basic' }
+  accounts = accounts.select { |a| a['features'].any? { |f| f.start_with?('APPSTORE_APP') } }.map do |a|
+    { id: a['id'], name: a['name'], kind: a['features'].filter_map { |f| kinds[f] }.first, report: a['report'],
+      currency: a['currency'], from: span.dig(a['id'], 0), to: span.dig(a['id'], 1) }
+  end
+  out = folded.sort.map { |(day, app, campaign, cc), v| [day, app, campaign, cc, v[0].round(4), *v[1, 4].map(&:to_i)] }
+  [out, campaigns, accounts, unconverted.transform_values { |x| x.round(2) }]
+end
+
 # --- Aggregation --------------------------------------------------------------
 
 # Product type identifiers from Apple's sales report reference. The platform
@@ -561,7 +796,8 @@ def main
   write_atomic(File.join(RAW, 'apps.json'), JSON.pretty_generate(apps))
   log("#{apps.size} Apps")
 
-  steps = [-> { fetch_all_sales }, -> { fetch_all_finance }, -> { fetch_fx }, -> { fetch_analytics(apps) }]
+  steps = [-> { fetch_all_sales }, -> { fetch_all_finance }, -> { fetch_fx }, -> { fetch_analytics(apps) },
+           -> { fetch_apple_ads }]
   steps.each do |step|
     step.call
   rescue StandardError => e
@@ -574,6 +810,7 @@ def main
   daily, residual, unconverted, daily_days = aggregate_sales(fx, catalog[:sku_to_app])
   finance = aggregate_finance(fx, catalog[:iap_to_app])
   analytics, analytics_notes, analytics_files = aggregate_analytics
+  ads, ads_campaigns, ads_accounts, ads_unconverted = aggregate_apple_ads(fx)
 
   # Entries are ordered by the first day they show up in any report, so a new
   # app is appended and never takes over the colour of an existing one. Apps
@@ -604,6 +841,7 @@ def main
       unconverted_daily: unconverted.transform_values { |v| v.round(2) },
       analytics_files: analytics_files,
       analytics_notes: analytics_notes,
+      ads_unconverted: ads_unconverted,
       errors: $errors,
       requests: $stats[:requests]
     },
@@ -614,10 +852,15 @@ def main
     before_archive: residual.sort.map { |(year, app), v| [year, app, *v[0, 7].map(&:round), v[7].round(2)] },
     finance: finance,
     # [day, app, report, dimension values..., count]
-    analytics: analytics
+    analytics: analytics,
+    # [day, app, campaign, country, spend_eur, impressions, taps, installs, new_downloads]
+    ads: ads,
+    ads_campaigns: ads_campaigns,
+    ads_accounts: ads_accounts
   }
   write_atomic(File.join(SITE, 'data.json'), JSON.generate(data))
-  log("Fertig: #{data[:daily].size} Tageszeilen, #{finance.size} Abrechnungen, #{$stats[:requests]} Anfragen, #{$errors.size} Fehler")
+  log("Fertig: #{data[:daily].size} Tageszeilen, #{finance.size} Abrechnungen, #{ads.size} Apple-Ads-Zeilen, " \
+      "#{$stats[:requests]} Anfragen, #{$errors.size} Fehler")
   exit(1) unless $errors.empty?
 end
 

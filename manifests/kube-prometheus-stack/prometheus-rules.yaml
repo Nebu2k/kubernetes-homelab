@@ -1918,4 +1918,4 @@ spec:
             severity: warning
           annotations:
             summary: "App-Store-Zahlen werden nicht mehr abgerufen"
-            description: "Der letzte zahlen-fetch-Job ist fehlgeschlagen oder seit ueber 36h nicht erfolgreich gelaufen. Die Seite zeigt dann alte Zahlen, und Analytics-Berichte gehen nach rund 35 Tagen bei Apple verloren. Ursache im Log: kubectl -n zahlen logs job/<letzter zahlen-fetch-Job>; die Fehlerzeilen stehen auch unten auf zahlen.elmstreet79.de."
+            description: "Der letzte zahlen-fetch-Job ist fehlgeschlagen oder seit ueber 36h nicht erfolgreich gelaufen. Die Seite zeigt dann alte Zahlen, und Analytics-Berichte gehen nach rund 35 Tagen bei Apple verloren. Ursache im Log: kubectl -n zahlen logs job/<letzter zahlen-fetch-Job>; die Fehlerzeilen stehen auch unten auf zahlen.elmstreet79.de. Scheitert nur Apple Ads mit 401 oder invalid_client, ist der Schluessel widerrufen oder dem API-Benutzer die Rolle entzogen worden (Neuanlage: manifests/zahlen/apple-ads-key-unsealed.yaml.example)."

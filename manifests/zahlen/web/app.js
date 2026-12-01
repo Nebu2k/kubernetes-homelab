@@ -17,6 +17,13 @@
 
   // Daily row layout written by fetch.rb.
   const D = { day: 0, app: 1, cc: 2, ios: 3, mac: 4, other: 5, redl: 6, upd: 7, iap: 8, promo: 9, eur: 10 };
+  // Apple Ads row layout; day and app sit where they sit in D, so the chart
+  // code takes both kinds of rows.
+  const A = { day: 0, app: 1, campaign: 2, cc: 3, eur: 4, imp: 5, taps: 6, inst: 7, newdl: 8 };
+  const CAMPAIGN_STATUS = {
+    RUNNING: 'läuft', PAUSED: 'pausiert', ON_HOLD: 'angehalten', LIMITED: 'eingeschränkt',
+    DELETED: 'gelöscht', PROCESSING: 'in Bearbeitung', ENABLED: 'aktiv'
+  };
   const RANGE_LABEL = { 7: '7 Tagen', 30: '30 Tagen', 90: '90 Tagen', 365: '12 Monaten' };
   const SLOTS = 8;
 
@@ -127,15 +134,40 @@
     return t;
   }
 
+  // ---------- Apple Ads ----------
+
+  const adsAccounts = () => DATA.ads_accounts || [];
+  // Accounts whose reports the API refused: their spend is unknown, not zero.
+  const adsMissing = () => adsAccounts().filter((a) => a.report !== 'ok');
+  const adsReadable = () => adsAccounts().some((a) => a.report === 'ok');
+
+  function adsRows(start, end, app = state.app) {
+    return (DATA.ads || []).filter((r) => r[A.day] >= start && r[A.day] <= end && (app === 'all' || r[A.app] === app));
+  }
+
+  function sumAds(list) {
+    const t = { eur: 0, imp: 0, taps: 0, inst: 0, newdl: 0 };
+    for (const r of list) { t.eur += r[A.eur]; t.imp += r[A.imp]; t.taps += r[A.taps]; t.inst += r[A.inst]; t.newdl += r[A.newdl]; }
+    return t;
+  }
+
+  const missingNote = () => (adsMissing().length ? `ohne ${adsMissing().map((a) => `„${a.name}“`).join(', ')} (nicht lesbar)` : '');
+  const adsAbsent = () => (adsAccounts().length ? 'Ausgaben nicht lesbar' : 'noch nicht abgerufen');
+  const cpi = (eur, inst) => (inst ? EUR.format(eur / inst) : '–');
+  // A cost column reads as a subtraction; nothing spent stays a plain zero.
+  const cost = (v) => (Math.abs(v) < 0.005 ? EUR.format(0) : `−${EUR.format(v)}`);
+  const moneyAxis = (v) => (Number.isInteger(v) ? EUR0 : EUR).format(v);
+
   // ---------- tiles ----------
 
-  function delta(cur, prev, p, money) {
+  function delta(cur, prev, p, money, neutral) {
     if (!p.prev) return h('div', { class: 'delta' }, state.range === 'all' ? 'Gesamter Zeitraum' : 'Kein Vergleichszeitraum im Archiv');
     const label = `ggü. den ${RANGE_LABEL[p.n]} davor`;
     if (prev === 0 && cur === 0) return h('div', { class: 'delta' }, `unverändert ${label}`);
-    if (prev === 0) return h('div', { class: 'delta up' }, `▲ neu, davor ${money ? EUR.format(0) : 0}`);
+    if (prev === 0) return h('div', { class: neutral ? 'delta' : 'delta up' }, `▲ neu, davor ${money ? EUR.format(0) : 0}`);
     const change = (cur - prev) / Math.abs(prev);
-    const dir = change > 0 ? 'up' : change < 0 ? 'down' : '';
+    // Spend going up is neither good nor bad by itself, so it stays uncoloured.
+    const dir = neutral ? '' : change > 0 ? 'up' : change < 0 ? 'down' : '';
     const arrow = change > 0 ? '▲' : change < 0 ? '▼' : '';
     const sign = change > 0 ? '+' : '';
     return h('div', { class: `delta ${dir}` }, `${arrow} ${sign}${PCT.format(change)} ${label}`.trim(),
@@ -145,13 +177,22 @@
   function renderTiles(p, cur, prev) {
     const box = document.getElementById('tiles');
     const pv = prev || sum([]);
+    const ads = sumAds(adsRows(p.start, p.end));
+    const pads = p.prev ? sumAds(adsRows(p.prev.start, p.prev.end)) : sumAds([]);
     const tile = (label, value, detail, d) => h('div', { class: 'tile' },
       h('div', { class: 'label' }, label), h('div', { class: 'value' }, value),
       detail ? h('div', { class: 'detail' }, detail) : null, d);
+    const readable = adsReadable();
     box.replaceChildren(
       tile('Erst-Downloads', NF.format(cur.dl), `iOS ${NF.format(cur.ios)} · Mac ${NF.format(cur.mac)}${cur.other ? ` · andere ${NF.format(cur.other)}` : ''}`,
         delta(cur.dl, pv.dl, p, false)),
       tile('Erlös', EUR.format(cur.eur), 'nach Provision, EZB-Kurs', delta(cur.eur, pv.eur, p, true)),
+      tile('Apple Ads', readable ? EUR.format(ads.eur) : '–',
+        readable ? [`${NF.format(ads.inst)} Installationen über Werbung`, missingNote()].filter(Boolean).join(' · ') : adsAbsent(),
+        readable ? delta(ads.eur, pads.eur, p, true, true) : null),
+      tile('Erlös nach Werbung', readable ? EUR.format(cur.eur - ads.eur) : '–',
+        ['Erlös minus Apple Ads', missingNote()].filter(Boolean).join(', '),
+        readable ? delta(cur.eur - ads.eur, pv.eur - pads.eur, p, true) : null),
       tile('Updates', NF.format(cur.upd), `erneute Downloads ${NF.format(cur.redl)}`, delta(cur.upd, pv.upd, p, false)),
       tile('Käufe in Apps', NF.format(cur.iap), `Promo-Codes eingelöst ${NF.format(cur.promo)}`, delta(cur.iap, pv.iap, p, false))
     );
@@ -414,24 +455,32 @@
 
   function renderCountries(p, list) {
     const per = new Map();
+    const blank = () => ({ dl: 0, eur: 0, ads: 0 });
     for (const r of list) {
-      const t = per.get(r[D.cc]) || { dl: 0, eur: 0 };
+      const t = per.get(r[D.cc]) || blank();
       t.dl += downloads(r); t.eur += r[D.eur];
       per.set(r[D.cc], t);
     }
-    const sorted = [...per.entries()].filter(([, t]) => t.dl || t.eur).sort((a, b) => b[1].dl - a[1].dl || b[1].eur - a[1].eur);
+    for (const r of adsRows(p.start, p.end)) {
+      const t = per.get(r[A.cc]) || blank();
+      t.ads += r[A.eur];
+      per.set(r[A.cc], t);
+    }
+    const sorted = [...per.entries()].filter(([, t]) => t.dl || t.eur || t.ads)
+      .sort((a, b) => b[1].dl - a[1].dl || b[1].eur - a[1].eur || b[1].ads - a[1].ads);
     const total = sorted.reduce((acc, [, t]) => acc + t.dl, 0);
     const top = sorted.slice(0, 15);
     const rest = sorted.slice(15);
+    const adsCell = (v) => h('td', {}, adsReadable() ? EUR.format(v) : '–');
     const bodyRows = top.map(([cc, t]) => h('tr', {}, h('th', { scope: 'row' }, country(cc)), h('td', {}, NF.format(t.dl)),
-      h('td', {}, total ? PCT.format(t.dl / total) : '–'), h('td', {}, EUR.format(t.eur))));
+      h('td', {}, total ? PCT.format(t.dl / total) : '–'), h('td', {}, EUR.format(t.eur)), adsCell(t.ads)));
     if (rest.length) {
-      const r = rest.reduce((acc, [, t]) => ({ dl: acc.dl + t.dl, eur: acc.eur + t.eur }), { dl: 0, eur: 0 });
+      const r = rest.reduce((acc, [, t]) => ({ dl: acc.dl + t.dl, eur: acc.eur + t.eur, ads: acc.ads + t.ads }), blank());
       bodyRows.push(h('tr', {}, h('th', { scope: 'row', class: 'muted' }, `${rest.length} weitere Länder`), h('td', {}, NF.format(r.dl)),
-        h('td', {}, total ? PCT.format(r.dl / total) : '–'), h('td', {}, EUR.format(r.eur))));
+        h('td', {}, total ? PCT.format(r.dl / total) : '–'), h('td', {}, EUR.format(r.eur)), adsCell(r.ads)));
     }
     document.getElementById('table-countries').replaceChildren(table(`Nach Erst-Downloads, ${p.label}`,
-      ['Land', 'Erst-Downloads', 'Anteil', 'Erlös'], bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 4 }, 'Keine Daten im Zeitraum.'))));
+      ['Land', 'Erst-Downloads', 'Anteil', 'Erlös', 'Apple Ads'], bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 5 }, 'Keine Daten im Zeitraum.'))));
   }
 
   function renderFinance(p) {
@@ -454,33 +503,112 @@
       const mid = parse(f.start); mid.setUTCDate(mid.getUTCDate() + Math.floor(daysBetween(f.start, f.end) / 2));
       return MONTH_LONG.format(mid);
     };
-    let units = 0; let eur = 0; let costs = 0;
+    // Apple Ads spend over the same days as each settlement, so the result
+    // is proceeds minus fixed costs minus advertising.
+    const readable = adsReadable();
+    let units = 0; let eur = 0; let costs = 0; let adsTotal = 0;
     const bodyRows = list.slice().reverse().map((f) => {
       const apps = Object.entries(f.apps).filter(([id]) => allApps || id === state.app);
       const u = apps.reduce((acc, [, a]) => acc + a.units, 0);
       const e = apps.reduce((acc, [, a]) => acc + a.eur, 0);
       const c = allApps ? (perYear * daysBetween(f.start, f.end)) / 365.25 : 0;
-      units += u; eur += e; costs += c;
+      const a = sumAds(adsRows(f.start, f.end)).eur;
+      units += u; eur += e; costs += c; adsTotal += a;
       return h('tr', {}, h('th', { scope: 'row', class: f.gap ? 'muted' : null }, label(f)),
         h('td', { class: 'muted' }, `${(f.start.slice(0, 4) === f.end.slice(0, 4) ? DAY_SHORT : DAY).format(parse(f.start))} bis ${fmtDay(f.end)}`),
         h('td', {}, NF.format(u)), h('td', {}, EUR.format(e)),
-        h('td', {}, allApps ? `−${EUR.format(c)}` : '–'),
-        h('td', { class: e - c < 0 ? 'neg' : '' }, EUR.format(e - c)));
+        h('td', {}, allApps ? cost(c) : '–'),
+        h('td', {}, readable ? cost(a) : '–'),
+        h('td', { class: e - c - a < 0 ? 'neg' : '' }, EUR.format(e - c - a)));
     });
-    const result = eur - costs;
+    const result = eur - costs - adsTotal;
     const reports = list.filter((f) => !f.gap).length;
     const tiles = h('div', { class: 'tiles' },
       h('div', { class: 'tile' }, h('div', { class: 'label' }, 'Erlös abgerechnet'), h('div', { class: 'value' }, EUR0.format(eur)),
         h('div', { class: 'detail' }, `${NF.format(units)} Einheiten, ${reports} ${reports === 1 ? 'Abrechnung' : 'Abrechnungen'}`)),
       h('div', { class: 'tile' }, h('div', { class: 'label' }, 'Fixkosten'), h('div', { class: 'value' }, allApps ? EUR0.format(costs) : '–'),
         h('div', { class: 'detail' }, allApps ? `Developer Program, ${EUR0.format(perYear)} pro Jahr anteilig` : 'nur bei „Alle Apps“')),
+      h('div', { class: 'tile' }, h('div', { class: 'label' }, 'Apple Ads'), h('div', { class: 'value' }, readable ? EUR.format(adsTotal) : '–'),
+        h('div', { class: 'detail' }, readable ? (missingNote() || 'über dieselben Tage wie die Abrechnungen') : adsAbsent())),
       h('div', { class: 'tile' }, h('div', { class: 'label' }, 'Ergebnis'), h('div', { class: 'value' }, EUR0.format(result)),
-        h('div', { class: 'detail' }, 'ohne Werbekosten und Steuern')));
+        h('div', { class: 'detail' }, readable ? ['nach Fixkosten und Apple Ads, ohne Steuern', missingNote()].filter(Boolean).join(', ') : 'ohne Werbekosten und Steuern')));
     box.replaceChildren(tiles, h('div', { class: 'table-wrap' }, table(state.range === 'all' ? 'Alle Abrechnungen' : `Abrechnungen, die in den Zeitraum fallen (${p.label})`,
-      ['Abrechnungsmonat', 'Zeitraum', 'Einheiten', 'Erlös', 'Fixkosten', 'Ergebnis'],
-      bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 6 }, 'Im Zeitraum endet keine Abrechnung. Apple rechnet monatlich ab, der Zeitraum „Gesamt“ zeigt alle.')),
+      ['Abrechnungsmonat', 'Zeitraum', 'Einheiten', 'Erlös', 'Fixkosten', 'Apple Ads', 'Ergebnis'],
+      bodyRows.length ? bodyRows : h('tr', {}, h('td', { colspan: 7 }, 'Im Zeitraum endet keine Abrechnung. Apple rechnet monatlich ab, der Zeitraum „Gesamt“ zeigt alle.')),
       list.length > 1 ? h('tr', {}, h('th', { scope: 'row' }, 'Summe'), h('td'), h('td', {}, NF.format(units)), h('td', {}, EUR.format(eur)),
-        h('td', {}, allApps ? `−${EUR.format(costs)}` : '–'), h('td', { class: result < 0 ? 'neg' : '' }, EUR.format(result))) : null)));
+        h('td', {}, allApps ? cost(costs) : '–'), h('td', {}, readable ? cost(adsTotal) : '–'),
+        h('td', { class: result < 0 ? 'neg' : '' }, EUR.format(result))) : null)));
+  }
+
+  function renderAds(p) {
+    const box = document.getElementById('ads');
+    const chart = document.getElementById('chart-ads');
+    if (!adsAccounts().length) {
+      chart.replaceChildren();
+      box.replaceChildren(h('p', { class: 'card-sub' }, 'Noch keine Apple-Ads-Daten; der tägliche Abruf holt sie beim nächsten Lauf.'));
+      return;
+    }
+    const list = adsRows(p.start, p.end);
+    renderChart(chart, 'Apple-Ads-Ausgaben', chartData(p, list, (r) => r[A.eur]), (v) => EUR.format(v), moneyAxis);
+    const parts = [];
+    for (const a of adsMissing()) {
+      parts.push(h('p', { class: 'warn' }, `Werbekonto „${a.name}“: Berichte per API nicht lesbar. Seine Ausgaben fehlen in allen Werten dieser Seite, sie sind nicht 0.`));
+    }
+
+    // Per app: proceeds from the daily reports against the spend of the same days.
+    const per = new Map();
+    const blank = () => ({ rev: 0, eur: 0, imp: 0, taps: 0, inst: 0 });
+    for (const r of list) {
+      const t = per.get(r[A.app]) || blank();
+      t.eur += r[A.eur]; t.imp += r[A.imp]; t.taps += r[A.taps]; t.inst += r[A.inst];
+      per.set(r[A.app], t);
+    }
+    for (const r of rows(p.start, p.end)) {
+      if (!r[D.eur] && !per.has(r[D.app])) continue;
+      const t = per.get(r[D.app]) || blank();
+      t.rev += r[D.eur];
+      per.set(r[D.app], t);
+    }
+    const known = ENTITIES.filter((e) => per.has(e.id));
+    const strangers = [...per.keys()].filter((id) => !BY_ID.has(id)).map((id) => ({ id, name: `App ${id}`, short: id }));
+    const tot = blank();
+    const appRows = [...known, ...strangers].map((e) => {
+      const t = per.get(e.id);
+      for (const k of Object.keys(tot)) tot[k] += t[k];
+      return h('tr', {}, appCell(e), h('td', {}, EUR.format(t.rev)), h('td', {}, cost(t.eur)),
+        h('td', { class: t.rev - t.eur < 0 ? 'neg' : '' }, EUR.format(t.rev - t.eur)),
+        h('td', {}, NF.format(t.imp)), h('td', {}, NF.format(t.taps)), h('td', {}, NF.format(t.inst)), h('td', {}, cpi(t.eur, t.inst)));
+    });
+    const appFoot = appRows.length > 1 ? h('tr', {}, h('th', { scope: 'row' }, 'Summe'), h('td', {}, EUR.format(tot.rev)), h('td', {}, cost(tot.eur)),
+      h('td', { class: tot.rev - tot.eur < 0 ? 'neg' : '' }, EUR.format(tot.rev - tot.eur)),
+      h('td', {}, NF.format(tot.imp)), h('td', {}, NF.format(tot.taps)), h('td', {}, NF.format(tot.inst)), h('td', {}, cpi(tot.eur, tot.inst))) : null;
+    parts.push(h('div', { class: 'table-wrap' }, table(`Erlös nach Werbung pro App, ${p.label}`,
+      ['App', 'Erlös', 'Apple Ads', 'Erlös nach Werbung', 'Impressionen', 'Tipps', 'Installationen', 'Kosten je Installation'],
+      appRows.length ? appRows : h('tr', {}, h('td', { colspan: 8 }, 'Weder Erlös noch Werbung im Zeitraum.')), appFoot)));
+
+    // Per campaign, with the state Apple reported last.
+    const camp = new Map();
+    for (const r of list) {
+      const t = camp.get(r[A.campaign]) || { eur: 0, imp: 0, taps: 0, inst: 0 };
+      t.eur += r[A.eur]; t.imp += r[A.imp]; t.taps += r[A.taps]; t.inst += r[A.inst];
+      camp.set(r[A.campaign], t);
+    }
+    const accounts = new Map(adsAccounts().map((a) => [String(a.id), a]));
+    const meta = DATA.ads_campaigns || {};
+    const campRows = [...camp.entries()].sort((a, b) => b[1].eur - a[1].eur || b[1].imp - a[1].imp).map(([id, t]) => {
+      const m = meta[id] || {};
+      const acc = accounts.get(String(m.account)) || {};
+      const e = BY_ID.get(m.app);
+      const status = m.deleted ? 'gelöscht' : (CAMPAIGN_STATUS[m.status] || m.status || '–');
+      return h('tr', {}, h('th', { scope: 'row' }, m.name || id), h('td', {}, e ? e.short : (m.app || '–')),
+        h('td', {}, acc.kind || acc.name || '–'), h('td', {}, status),
+        h('td', {}, NF.format(t.imp)), h('td', {}, NF.format(t.taps)), h('td', {}, NF.format(t.inst)),
+        h('td', {}, EUR.format(t.eur)), h('td', {}, cpi(t.eur, t.inst)));
+    });
+    parts.push(h('div', { class: 'table-wrap' }, table(`Kampagnen mit Aktivität, ${p.label}`,
+      ['Kampagne', 'App', 'Konto', 'Status', 'Impressionen', 'Tipps', 'Installationen', 'Ausgaben', 'Kosten je Installation'],
+      campRows.length ? campRows : h('tr', {}, h('td', { colspan: 9 }, 'Keine Kampagne mit Impressionen im Zeitraum.')))));
+    box.replaceChildren(...parts);
   }
 
   // Apple's dimension values are English; the common ones get a German label.
@@ -552,6 +680,14 @@
       const u = Object.entries(f.unconverted || {});
       if (u.length) items.push(`Abrechnung ${MONTH_LONG.format(parse(f.end))} nicht umgerechnet: ${u.map(([c, v]) => `${NF.format(v)} ${c}`).join(', ')}.`);
     }
+    for (const a of adsAccounts()) {
+      const kind = a.kind ? ` (${a.kind})` : '';
+      items.push(a.report === 'ok'
+        ? `Apple Ads, Werbekonto „${a.name}“${kind}: Ausgaben je Tag (UTC) vom ${a.from ? fmtDay(a.from) : '–'} bis ${a.to ? fmtDay(a.to) : '–'}, aus der Platform API.`
+        : `Apple Ads, Werbekonto „${a.name}“${kind}: Berichte per API nicht lesbar, Ausgaben fehlen.`);
+    }
+    const adsUnc = Object.entries(m.ads_unconverted || {});
+    if (adsUnc.length) items.push(`Apple Ads nicht umgerechnet (keine EZB-Kurse): ${adsUnc.map(([c, v]) => `${NF.format(v)} ${c}`).join(', ')}.`);
     const list = h('ul', {}, items.map((t) => h('li', {}, t)));
     const errs = m.errors && m.errors.length ? h('ul', {}, m.errors.map((e) => h('li', { class: 'err' }, `Fehler beim letzten Abruf: ${e}`))) : null;
     document.getElementById('notes').replaceChildren(list, errs || '');
@@ -568,7 +704,8 @@
     document.getElementById('range-note').textContent = `${fmtDay(p.start)} bis ${fmtDay(p.end)} · ${name}`;
     renderTiles(p, cur, prev);
     renderChart(document.getElementById('chart-downloads'), 'Erst-Downloads', chartData(p, list, downloads), (v) => NF.format(v), (v) => NF.format(v));
-    renderChart(document.getElementById('chart-proceeds'), 'Erlös', chartData(p, list, (r) => r[D.eur]), (v) => EUR.format(v), (v) => EUR0.format(v));
+    renderChart(document.getElementById('chart-proceeds'), 'Erlös', chartData(p, list, (r) => r[D.eur]), (v) => EUR.format(v), moneyAxis);
+    renderAds(p);
     renderApps(p, list);
     renderCountries(p, list);
     renderFinance(p);

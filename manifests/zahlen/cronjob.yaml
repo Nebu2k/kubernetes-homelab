@@ -1,4 +1,5 @@
-# Daily pull of the App Store Connect reports, see the header of fetch.rb.
+# Daily pull of the App Store Connect reports and the Apple Ads spend, see the
+# header of fetch.rb.
 #
 # The job writes to the same RWO volume nginx reads from, so it has to land
 # on nginx's node: the podAffinity below. Longhorn attaches an RWO volume to
@@ -83,12 +84,37 @@ spec:
                     secretKeyRef:
                       name: asc-sales-key
                       key: ASC_VENDOR_NUMBER
+                # Optional so the App Store part still runs without it; the
+                # Apple Ads step then fails on its own and the alert fires.
+                - name: APPLE_ADS_KEY_PATH
+                  value: /secrets-ads/private-key.pem
+                - name: APPLE_ADS_CLIENT_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: apple-ads-key
+                      key: APPLE_ADS_CLIENT_ID
+                      optional: true
+                - name: APPLE_ADS_TEAM_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: apple-ads-key
+                      key: APPLE_ADS_TEAM_ID
+                      optional: true
+                - name: APPLE_ADS_KEY_ID
+                  valueFrom:
+                    secretKeyRef:
+                      name: apple-ads-key
+                      key: APPLE_ADS_KEY_ID
+                      optional: true
               volumeMounts:
                 - name: script
                   mountPath: /app
                   readOnly: true
                 - name: key
                   mountPath: /secrets
+                  readOnly: true
+                - name: ads-key
+                  mountPath: /secrets-ads
                   readOnly: true
                 - name: data
                   mountPath: /data
@@ -113,6 +139,13 @@ spec:
                 items:
                   - key: AuthKey.p8
                     path: AuthKey.p8
+            - name: ads-key
+              secret:
+                secretName: apple-ads-key
+                optional: true
+                items:
+                  - key: private-key.pem
+                    path: private-key.pem
             - name: data
               persistentVolumeClaim:
                 claimName: zahlen-data

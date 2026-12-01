@@ -7,6 +7,7 @@
 #   .github/scripts/validate.sh manifests  # kustomize part only
 #   .github/scripts/validate.sh helm       # chart part only
 #   .github/scripts/validate.sh arch       # only the arm64 test of the images
+#   .github/scripts/validate.sh scripts    # only the tests of in-cluster scripts
 #
 # It lives under .github/ because it belongs to CI, not to the cluster content.
 #
@@ -241,14 +242,47 @@ validate_arch() {
   fi
 }
 
+# Scripts that run in the cluster from a ConfigMap and carry their own tests.
+# Each test runs in the image its CronJob uses, read from the manifest, so a
+# Renovate bump of that image is tested before it reaches main.
+#
+# zahlen: fetch_test.rb guards that the Apple Ads key, which could also change
+# campaigns and budgets, is only ever used to read.
+validate_scripts() {
+  echo "== tests of in-cluster scripts =="
+
+  local image
+  image=$(sed -n 's/^ *image: *\(ruby:[^ ]*\).*/\1/p' manifests/zahlen/cronjob.yaml | head -1)
+  if [ -z "$image" ]; then
+    echo "${RED}✗ zahlen${RESET}: no ruby image in manifests/zahlen/cronjob.yaml"
+    failures=$((failures + 1))
+    return
+  fi
+  if ! retry docker pull --quiet "$image"; then
+    echo "${RED}✗ zahlen${RESET}: cannot pull $image"
+    echo "$retry_out" | tail -3 | sed 's/^/    /'
+    failures=$((failures + 1))
+    return
+  fi
+  if out=$(docker run --rm --network none -v "$PWD/manifests/zahlen:/app:ro" "$image" ruby /app/fetch_test.rb 2>&1); then
+    echo "${GREEN}✓ zahlen/fetch_test.rb${RESET} ($image) $(printf '%s' "$out" | grep -E '^[0-9]+ runs')"
+  else
+    echo "${RED}✗ zahlen/fetch_test.rb${RESET} ($image)"
+    printf '%s\n' "$out" | grep -E -A4 'Failure:|Error:|runs,' | head -40 | sed 's/^/    /'
+    failures=$((failures + 1))
+  fi
+}
+
 case "${1:-all}" in
   manifests) validate_manifests ;;
   helm)      repo_update; validate_helm ;;
   arch)      validate_manifests >/dev/null; repo_update
              validate_helm >/dev/null; validate_arch ;;
+  scripts)   validate_scripts ;;
   all)       validate_manifests; echo; echo; repo_update
-             validate_helm; echo; echo; validate_arch ;;
-  *)         echo "usage: $0 [all|manifests|helm|arch]" >&2; exit 2 ;;
+             validate_helm; echo; echo; validate_arch; echo; echo
+             validate_scripts ;;
+  *)         echo "usage: $0 [all|manifests|helm|arch|scripts]" >&2; exit 2 ;;
 esac
 
 echo

@@ -6,6 +6,7 @@ resources:
   - namespace.yaml
   - pvc.yaml
   - asc-sales-key-sealed.yaml
+  - apple-ads-key-sealed.yaml
   - deployment.yaml
   - service.yaml
   - ingress.yaml

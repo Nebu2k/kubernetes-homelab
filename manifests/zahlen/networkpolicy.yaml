@@ -1,6 +1,7 @@
 ---
 # Ingress-only default-deny. Egress stays open: the fetch job talks to
-# api.appstoreconnect.apple.com, Apple's pre-signed analytics URLs and the ECB.
+# api.appstoreconnect.apple.com, Apple's pre-signed analytics URLs, the ECB,
+# appleid.apple.com and api.ads.apple.com.
 apiVersion: networking.k8s.io/v1
 kind: NetworkPolicy
 metadata:

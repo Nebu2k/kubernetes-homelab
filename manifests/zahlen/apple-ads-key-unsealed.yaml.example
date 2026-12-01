@@ -1,0 +1,40 @@
+# Apple Ads Platform API access (api.ads.apple.com) for the spend per campaign
+# and day. clientId, teamId and keyId come from Apple Ads, Account Settings >
+# API, after the public half of the key pair was uploaded there; the private
+# half is the P-256 key below.
+#
+# The API user behind it may also create, change and pause campaigns and
+# move budgets: Apple has no read-only role that would not need another
+# Apple Account. fetch.rb therefore sends nothing but reads, and fetch_test.rb
+# fails on any other call to api.ads.apple.com.
+#
+# Revoking the key (leak or suspicion of one): in Apple Ads, signed in as that
+# API user, Account Settings > API > Edit, and upload the public half of a
+# freshly generated key pair. Apple checks every client secret against the
+# uploaded public key, so the old private key no longer signs in. Apple shows
+# the credentials again after saving; put the new private key and the keyId
+# from there in here and seal again. The account administrator can also take
+# the API role away from that user, which cuts off every key it has.
+#
+# Then seal it:
+#   kubeseal --format=yaml --controller-namespace=kube-system \
+#     < manifests/zahlen/apple-ads-key-unsealed.yaml \
+#     > manifests/zahlen/apple-ads-key-sealed.yaml
+#
+# The *-unsealed.yaml is gitignored and stays on disk: SealedSecrets cannot be
+# decrypted again, so without it there is no source left to reseal from.
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: apple-ads-key
+  namespace: zahlen
+type: Opaque
+stringData:
+  APPLE_ADS_CLIENT_ID: "SEARCHADS.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+  APPLE_ADS_TEAM_ID: "SEARCHADS.xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+  APPLE_ADS_KEY_ID: "xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+  private-key.pem: |
+    -----BEGIN EC PRIVATE KEY-----
+    ...
+    -----END EC PRIVATE KEY-----
