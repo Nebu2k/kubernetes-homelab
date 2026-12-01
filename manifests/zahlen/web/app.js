@@ -408,10 +408,11 @@
   function tooltip(head, items, total, x, y) {
     const tip = document.getElementById('tooltip');
     if (!head) { tip.hidden = true; return; }
+    // replaceChildren() stringifies arrays and null (unlike h()), so pass nodes only.
     tip.replaceChildren(h('div', { class: 't-head' }, head),
-      items.map((it) => h('div', { class: 't-row' }, h('span', { class: 't-key', style: `background:${it.color}` }),
+      ...items.map((it) => h('div', { class: 't-row' }, h('span', { class: 't-key', style: `background:${it.color}` }),
         h('span', { class: 't-val' }, it.value), h('span', { class: 't-name' }, it.name))),
-      total != null ? h('div', { class: 't-row t-total' }, h('span'), h('span', { class: 't-val' }, total), h('span', { class: 't-name' }, 'Gesamt')) : null);
+      ...(total != null ? [h('div', { class: 't-row t-total' }, h('span'), h('span', { class: 't-val' }, total), h('span', { class: 't-name' }, 'Gesamt'))] : []));
     tip.hidden = false;
     const r = tip.getBoundingClientRect();
     let left = x + 14;
