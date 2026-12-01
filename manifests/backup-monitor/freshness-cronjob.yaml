@@ -53,7 +53,7 @@ spec:
           restartPolicy: Never
           containers:
             - name: check
-              image: amazon/aws-cli:2.42.7
+              image: amazon/aws-cli:2.43.0
               command:
                 - /bin/sh
                 - -c
