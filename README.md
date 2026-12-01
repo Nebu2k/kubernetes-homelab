@@ -166,7 +166,7 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **security-insights**: cloudflare-insights-token
 - **teslamate**: s3-backup-credentials, teslamate-secret
 - **unifi-poller**: unifi-config
-- **zahlen**: asc-sales-key
+- **zahlen**: apple-ads-key, asc-sales-key
 
 Sealing happens after the cluster runs (Step 5), so leave them unsealed for now.
 
