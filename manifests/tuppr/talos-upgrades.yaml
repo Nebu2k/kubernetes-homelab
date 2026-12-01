@@ -3,10 +3,10 @@
 # time, draining each and gating the next on the health checks. Nodes already on
 # the target version are skipped.
 #
-# Two plans, because tuppr orders the nodes of one plan by name (after the node
-# its controller runs on), which would put raspi5 second. raspi5 goes last and
-# alone: rpi_5 is the least tested target at Sidero, and its plan waits until
-# the amd64 plan has completed the same version.
+# Two plans, so raspi5 goes last and alone: rpi_5 is the least tested target at
+# Sidero, and its plan waits until the amd64 plan has completed the same
+# version. Inside a plan tuppr takes the node its controller runs on first,
+# then the rest by name; values.yaml pins the controller to talos-cp-1.
 #
 # The windows are in UTC on purpose: Longhorn's recurring jobs are, and an
 # upgrade reboot kills a running backup. backup-daily starts at 02:00 UTC,
@@ -49,15 +49,16 @@ spec:
       timeout: 10m
   # What a planned reboot sets off, and what would reach Telegram at night:
   # the node drains itself with a short-lived client certificate, which
-  # KubeClientCertificateExpiration reads as one about to expire, and the
-  # Longhorn rebuild afterwards loads the disks etcd shares. Service alerts
+  # KubeClientCertificateExpiration reads as one about to expire, etcd fails
+  # gRPC requests to the rebooting member, and the Longhorn rebuild
+  # afterwards loads the disks etcd shares. Service alerts
   # and tuppr's own TalosUpgradeFailed/Stuck stay loud, and the silence ends
   # with the run, so a volume still degraded afterwards alerts again.
   silences:
     - matchers:
         - name: alertname
           matchType: "=~"
-          value: KubeClientCertificateExpiration|LonghornVolumeDegraded|etcdHighCommitDurations|etcdHighFsyncDurations|EtcdFsyncSlow|NodeDiskIOSaturation
+          value: KubeClientCertificateExpiration|LonghornVolumeDegraded|etcdHighCommitDurations|etcdHighFsyncDurations|etcdHighNumberOfFailedGRPCRequests|EtcdFsyncSlow|NodeDiskIOSaturation
       maxDuration: 4h
   policy:
     timeout: 30m
@@ -102,7 +103,7 @@ spec:
     - matchers:
         - name: alertname
           matchType: "=~"
-          value: KubeClientCertificateExpiration|LonghornVolumeDegraded|etcdHighCommitDurations|etcdHighFsyncDurations|EtcdFsyncSlow|NodeDiskIOSaturation
+          value: KubeClientCertificateExpiration|LonghornVolumeDegraded|etcdHighCommitDurations|etcdHighFsyncDurations|etcdHighNumberOfFailedGRPCRequests|EtcdFsyncSlow|NodeDiskIOSaturation
       maxDuration: 4h
   policy:
     timeout: 30m

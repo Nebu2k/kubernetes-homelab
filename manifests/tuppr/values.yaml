@@ -8,6 +8,13 @@ resources:
     cpu: 10m
     memory: 64Mi
 
+# tuppr upgrades the node it runs on first and tags every outdated node of the
+# plan PreferNoSchedule. With prodesk first, the Pi is the only node without
+# that taint and takes all of prodesk's pods; from here prodesk drains second,
+# onto an upgraded talos-cp-1.
+nodeSelector:
+  kubernetes.io/hostname: talos-cp-1
+
 # Lets the TalosUpgrade plans hold Alertmanager silences while they run, see
 # spec.silences in talos-upgrades.yaml.
 silences:
