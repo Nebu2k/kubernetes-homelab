@@ -5,3 +5,5 @@ namespace: argocd
 resources:
   - ingress.yaml
   - servicemonitor.yaml
+  # Read-only deploy key for the private repo Nebu2k/filmregal.
+  - filmregal-repo-sealed.yaml
