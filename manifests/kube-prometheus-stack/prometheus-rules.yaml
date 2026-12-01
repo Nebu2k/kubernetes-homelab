@@ -480,7 +480,9 @@ spec:
         # keeps failed jobs around, so a bare "max(...) > 0" would keep firing
         # after the next run, manual or scheduled, went green.
         #
-        # No "for": a failed job stays failed, nothing recovers on its own.
+        # "for: 30m" because the absent() branch also fires while
+        # kube-state-metrics is down, e.g. rescheduled during a node drain.
+        # Same in the three alerts of this shape below.
         - alert: OffsiteBackupNotArriving
           expr: |
             (
@@ -500,6 +502,7 @@ spec:
               unless on()
               (time() - max(kube_cronjob_created{namespace="monitoring", cronjob="offsite-backup-freshness"}) < 172800)
             )
+          for: 30m
           labels:
             severity: warning
           annotations:
@@ -539,6 +542,7 @@ spec:
               unless on()
               (time() - max(kube_cronjob_created{namespace="monitoring", cronjob="cloudflare-security-insights"}) < 172800)
             )
+          for: 30m
           labels:
             severity: warning
           annotations:
@@ -1842,6 +1846,7 @@ spec:
               unless on()
               (time() - max(kube_cronjob_created{namespace="monitoring", cronjob="renovate-monitor"}) < 172800)
             )
+          for: 30m
           labels:
             severity: warning
           annotations:
@@ -1919,6 +1924,7 @@ spec:
               unless on()
               (time() - max(kube_cronjob_created{namespace="zahlen", cronjob="zahlen-fetch"}) < 129600)
             )
+          for: 30m
           labels:
             severity: warning
           annotations:
