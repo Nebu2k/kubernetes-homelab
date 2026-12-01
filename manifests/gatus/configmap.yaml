@@ -140,6 +140,13 @@ data:
         conditions:
           - "[STATUS] == 200"
 
+      - name: Filmregal
+        group: Cluster
+        url: "https://filme.elmstreet79.de/healthz"
+        interval: 60s
+        conditions:
+          - "[STATUS] == 200"
+
       - name: TeslaMate
         group: Cluster
         url: "https://teslamate.elmstreet79.de/api/health"
