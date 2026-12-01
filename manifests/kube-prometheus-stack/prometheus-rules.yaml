@@ -1895,11 +1895,16 @@ spec:
         # with what it has. Same shape as RenovateUnhealthy. A missed run is
         # more than a stale page: Apple drops analytics instances after about
         # 35 days, so a long gap loses data for good.
+        #
+        # kube_job_failed, not kube_job_status_failed: the job has one retry,
+        # and the pod count stays at 1 when that retry succeeds, which kept
+        # the alert red until the next run. The Failed condition is only set
+        # once the job has given up.
         - alert: ZahlenAbrufFehlgeschlagen
           expr: |
             (
               max(
-                kube_job_status_failed{namespace="zahlen", job_name=~"zahlen-fetch.*"} > 0
+                kube_job_failed{namespace="zahlen", job_name=~"zahlen-fetch.*", condition="true"} > 0
                 and on(job_name)
                 (kube_job_created{namespace="zahlen", job_name=~"zahlen-fetch.*"} == on() group_left() max(kube_job_created{namespace="zahlen", job_name=~"zahlen-fetch.*"}))
               ) > 0
