@@ -357,7 +357,7 @@ or an expired key, the controller logs say which.
 | Homepage | v2.9.1 |
 | kube-prometheus-stack | 94.1.0 |
 | Longhorn | 1.13.0 |
-| Mealie | v3.31.0 |
+| Mealie | v3.32.0 |
 | MetalLB | 0.16.2 |
 | Metrics Server | 3.14.0 |
 | paperless-ngx | 3.5.1 |
