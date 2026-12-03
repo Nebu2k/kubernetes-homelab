@@ -370,7 +370,7 @@ or an expired key, the controller logs say which.
 | Syslog | 4.13.0 |
 | TeslaMate | 4.5.0 |
 | Traefik | 43.0.0 |
-| UniFi Poller | v5.10.2 |
+| UniFi Poller | v5.12.0 |
 | Zahlen | 1.31.7-alpine |
 | Talos Linux | v1.14.7 |
 | Kubernetes | v1.36.7 |
