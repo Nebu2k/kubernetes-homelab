@@ -363,7 +363,7 @@ or an expired key, the controller logs say which.
 | paperless-ngx | 3.5.1 |
 | PiAware | latest-build-681 |
 | Proxmox Exporter | 1.0.8 |
-| readsb | latest-build-996 |
+| readsb | latest-build-1001 |
 | Reloader | 2.2.21 |
 | RIPE Atlas | 5130 |
 | Sealed Secrets | 2.22.0 |
