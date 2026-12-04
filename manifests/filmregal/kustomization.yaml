@@ -6,7 +6,7 @@ namespace: filmregal
 # (namespace, PVC, the python image with the code as a ConfigMap, service).
 # Host, TMDB token and network policies are ours and stay here.
 resources:
-  - https://github.com/Nebu2k/filmregal?ref=v1.0.0
+  - https://github.com/Nebu2k/filmregal?ref=v1.1.0
   - tmdb-token-sealed.yaml
   - ingress.yaml
   - networkpolicy.yaml
