@@ -202,8 +202,8 @@
     },
 
     // MovieSheet is our own app, a remote kustomize base pinned by tag in
-    // manifests/moviesheet/. Tagging a release is the decision to roll it
-    // out, so it skips the three-day wait.
+    // manifests/moviesheet/. Its CI tags every change to the app once the
+    // tests pass, and live should follow right away: no three-day wait.
     {
       matchDatasources: ['github-tags'],
       matchPackageNames: ['Nebu2k/moviesheet'],
