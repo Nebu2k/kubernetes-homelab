@@ -32,7 +32,7 @@ installs it once for the bootstrap.
 | 9 | homepage, mealie, paperless-ngx |
 | 11 | backup-monitor, proxmox-exporter, renovate-monitor, rpi5-fan, security-insights, syslog, zahlen |
 | 12 | argocd-config |
-| 13 | filmregal, moviesheet |
+| 13 | moviesheet |
 | 14 | readsb |
 | 15 | fr24, piaware |
 | 16 | external-services |
@@ -42,7 +42,7 @@ installs it once for the bootstrap.
 ```text
 kubernetes-homelab/
 ├── bootstrap/root-app.yaml    # App-of-Apps, the only thing applied by hand
-├── apps/                      # 36 ArgoCD Applications, one per component (waves above)
+├── apps/                      # 35 ArgoCD Applications, one per component (waves above)
 ├── manifests/                 # what those Applications point at
 │   ├── argocd/
 │   ├── backup-monitor/
@@ -51,7 +51,6 @@ kubernetes-homelab/
 │   ├── csi-driver-smb/
 │   ├── etcd-backup/
 │   ├── external-services/
-│   ├── filmregal/
 │   ├── fr24/
 │   ├── gatus/
 │   ├── home-assistant/
@@ -156,7 +155,6 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **backup-monitor**: s3-backup-monitor-credentials
 - **cert-manager**: cloudflare-api-token
 - **etcd-backup**: s3-credentials
-- **filmregal**: notify-webhook, tmdb-token
 - **fr24**: fr24-secret
 - **gatus**: gatus-heartbeat
 - **home-assistant**: s3-archive-credentials, wol-ssh-key

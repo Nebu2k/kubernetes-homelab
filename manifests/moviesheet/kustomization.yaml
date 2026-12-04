@@ -10,6 +10,7 @@ resources:
   - https://github.com/Nebu2k/moviesheet?ref=v1.2.0
   - tmdb-token-sealed.yaml
   - notify-webhook-sealed.yaml
+  - ingress.yaml
   - networkpolicy.yaml
 
 images:
@@ -44,6 +45,3 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: MOVIESHEET_URL, value: "https://filme.elmstreet79.de" }
-      - op: replace
-        path: /spec/replicas
-        value: 0
