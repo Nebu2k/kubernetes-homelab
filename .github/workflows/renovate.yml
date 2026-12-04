@@ -48,7 +48,7 @@ jobs:
       - name: Renovate
         uses: renovatebot/github-action@v48.0.1
         with:
-          # Fine-grained PAT scoped to this repo, stored as the repo secret
+          # Fine-grained PAT scoped to the repos below, stored as the repo secret
           # RENOVATE_TOKEN. Required permissions: Contents RW, Pull requests
           # RW, Issues RW (dependency dashboard), Workflows RW (action updates
           # block otherwise), Commit statuses RW. The default GITHUB_TOKEN is
@@ -56,18 +56,19 @@ jobs:
           # would never run and the automerge-on-green would never trigger.
           token: ${{ secrets.RENOVATE_TOKEN }}
         env:
-          # Both repos from one run, the PAT covers both. A GitHub secret
-          # cannot be read back, so storing it in the second repo would mean
-          # issuing a new token.
+          # All three repos from one run, the PAT covers them. MovieSheet is
+          # our own app the cluster runs, so it belongs to this domain of work.
+          # A GitHub secret cannot be read back, so storing it in another repo
+          # would mean issuing a new token.
           #
           # The five website repos deliberately do NOT ride along: they have
           # their own PAT and their own run, in elmstreet79-de. One token per
           # domain of work, so revoking one does not stop the other.
           #
           # Renovate reads each repo's configuration from the repo itself, so
-          # the two renovate.json5 stay separate and differently scoped (no
-          # automerge over there, because nothing rolls out by itself).
-          RENOVATE_REPOSITORIES: Nebu2k/kubernetes-homelab,Nebu2k/homelab-terraform
+          # the renovate.json5 files stay separate and differently scoped (no
+          # automerge in the other two, because nothing rolls out by itself).
+          RENOVATE_REPOSITORIES: Nebu2k/kubernetes-homelab,Nebu2k/homelab-terraform,Nebu2k/moviesheet
           # The action expects the string "null" for "off", not an empty value.
           RENOVATE_DRY_RUN: ${{ inputs.dryRun == true && 'full' || 'null' }}
           # Without this Renovate commits as renovate@whitesourcesoftware.com
