@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: moviesheet-tmdb
+  namespace: moviesheet
+spec:
+  encryptedData:
+    token: AgAVewwOeEFYjqeUy6jLjfhB7KeeFfYZpHDTAO1zopfEhL//oaWPmxjZ55/eIuOBesLx8zNzztYYMELvo35/9CJBOSgTMn8kohmyYUgFhDi0etIE3Fifrepx4dAGfB9fD6fNQwG4fJyH0PaDRqqbQtG7a3NJ0zKDQpzBq5in2dayrJBL/mYQjlOSab0Jar83zNkdKPGNlp0HGy0JHbk1M+ZTbr6lxx+WWdHAw5OA8sReMigGi5jvTz/snWwW0fdEvLf66p6lUuacl6Xl8JOCIr7hw8YnuQWG+l4PTd/FeN6q/e7JGHZPyBiD8NIKbgzeeiCHL+koWFOYQnbyzccD6qgf5PklZgnXUYYdJ81boKlUmtWfiyHSQFmlp1cA9CR2BH5Bzgw/S0rwj2TRgJukqLjEjSVLFtBvMWe7iNghhKMU+ugpmS5WxPjhPpW3sK1C3b44GUoeTDKH1UQy5uYwteJiPB5+oZIZ1133qMTVKv8ZDjQjfcNsodp9Q29MyZkryhUMk3GTenbHi2eH+19DhWyvKxGyq1Kt0fmP6eFGOFA/YYr878kKnWskjav+KYEKWHgpDURs/KLiA/6t3SSWPw1Txyzjt6EV/rnd9s5Pthq09S80GUwvM4QwrSRSDpD2b//EI+2FSUBnFlYKe87NN/8A7uZ2bnRdcD6+j4KPVsTc17fWgGnliZpTxQdpGBlFGqGIZlikJONBsanIhRSH6jh9nsZ6bBbH37eRo+63HbkLoL69Uo73IlvgYx38VMg0JlsmFw/gb+bthQMaN4BcC/pe4kMGNf9dI5+rvDT1PcUkx7HOgpZeW8MlsMSeHUlrvchoJA0J/luSvxOE+5ykCyE0t9aC8oWBRjHM5FWlW+9wwphSRZbljtKk2AqnT8psRoxUurJcW0Fc++TlW4sWJhJbQ3rYJrcaZp5U7NKQw6qvZLJDmy0VgVFfRJT8FqKDDSlV0CRDUgSkayWZKJ2jNdmd2pZS1wwmRItnxVOEGaxYrC4zKn4rqp6EreQ43CoEQA==
+  template:
+    metadata:
+      name: moviesheet-tmdb
+      namespace: moviesheet
+    type: Opaque

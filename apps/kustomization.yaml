@@ -58,6 +58,8 @@ resources:
   - zahlen.yaml
   # Family film list, internal only; code from the public repo Nebu2k/filmregal.
   - filmregal.yaml
+  # Family film list, internal only; code from the public repo Nebu2k/moviesheet.
+  - moviesheet.yaml
   # Remote syslog on 192.168.2.251 for hosts that lose their own log in a
   # hard hang, see manifests/syslog/deployment.yaml.
   - syslog.yaml

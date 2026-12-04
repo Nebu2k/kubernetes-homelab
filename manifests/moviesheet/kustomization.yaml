@@ -1,0 +1,49 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: moviesheet
+
+# Code and generic manifests come from the public repo, pinned to a release
+# (namespace, PVC, the python image with the code as a ConfigMap, service).
+# Host, TMDB token, the notification webhook and network policies are ours
+# and stay here.
+resources:
+  - https://github.com/Nebu2k/moviesheet?ref=v1.2.0
+  - tmdb-token-sealed.yaml
+  - notify-webhook-sealed.yaml
+  - networkpolicy.yaml
+
+images:
+  - name: python
+    newTag: 3.15.2-slim-trixie
+
+patches:
+  # The volume holds the only copy of the database: Longhorn (and its
+  # backup), and Argo CD never prunes or deletes it.
+  - target:
+      kind: PersistentVolumeClaim
+      name: moviesheet-data
+    patch: |
+      - op: add
+        path: /spec/storageClassName
+        value: longhorn
+      - op: add
+        path: /metadata/annotations
+        value:
+          argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  # Notifications go to Home Assistant, which pushes them to the phones
+  # (automation "MovieSheet: Neuigkeiten"); its webhook id is the secret.
+  - target:
+      kind: Deployment
+      name: moviesheet
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: MOVIESHEET_NOTIFY_URL
+          valueFrom: { secretKeyRef: { name: moviesheet-notify, key: url, optional: true } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: MOVIESHEET_URL, value: "https://filme.elmstreet79.de" }
+      - op: replace
+        path: /spec/replicas
+        value: 0
