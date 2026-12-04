@@ -4,10 +4,12 @@ namespace: filmregal
 
 # Code and generic manifests come from the public repo, pinned to a release
 # (namespace, PVC, the python image with the code as a ConfigMap, service).
-# Host, TMDB token and network policies are ours and stay here.
+# Host, TMDB token, the notification webhook and network policies are ours
+# and stay here.
 resources:
   - https://github.com/Nebu2k/filmregal?ref=v1.1.0
   - tmdb-token-sealed.yaml
+  - notify-webhook-sealed.yaml
   - ingress.yaml
   - networkpolicy.yaml
 
@@ -29,3 +31,17 @@ patches:
         path: /metadata/annotations
         value:
           argocd.argoproj.io/sync-options: Prune=false,Delete=false
+  # Notifications go to Home Assistant, which pushes them to the phones
+  # (automation "Filmregal: Neuigkeiten"); its webhook id is the secret.
+  - target:
+      kind: Deployment
+      name: filmregal
+    patch: |
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: FILMREGAL_NOTIFY_URL
+          valueFrom: { secretKeyRef: { name: filmregal-notify, key: url, optional: true } }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: FILMREGAL_URL, value: "https://filme.elmstreet79.de" }
