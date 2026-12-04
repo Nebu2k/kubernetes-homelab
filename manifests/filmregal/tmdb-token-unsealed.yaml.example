@@ -1,0 +1,17 @@
+# Template for the TMDB read token. Copy to tmdb-token-unsealed.yaml (ignored by
+# git), paste the "API Read Access Token" from
+# https://www.themoviedb.org/settings/api, then seal it against the cluster:
+#
+#   kubeseal --format=yaml --controller-namespace=kube-system \
+#     < tmdb-token-unsealed.yaml > tmdb-token-sealed.yaml
+#
+# Commit only tmdb-token-sealed.yaml.
+# Keep the unsealed copy as the reseal source (git-ignored).
+apiVersion: v1
+kind: Secret
+metadata:
+  name: filmregal-tmdb
+  namespace: filmregal
+type: Opaque
+stringData:
+  token: "PASTE-TMDB-READ-TOKEN-HERE"

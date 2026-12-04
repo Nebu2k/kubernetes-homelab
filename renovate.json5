@@ -201,6 +201,15 @@
       enabled: false,
     },
 
+    // Filmregal is our own app, a remote kustomize base pinned by tag in
+    // manifests/filmregal/. Tagging a release is the decision to roll it
+    // out, so it skips the three-day wait.
+    {
+      matchDatasources: ['github-tags'],
+      matchPackageNames: ['Nebu2k/filmregal'],
+      minimumReleaseAge: null,
+    },
+
     // fr24 tags with a monotonically increasing build counter. Not semver,
     // but unambiguously comparable once Renovate is told where the number is.
     // Side effect of the anchor: the parallel upstream schemes (1.0.30-1,

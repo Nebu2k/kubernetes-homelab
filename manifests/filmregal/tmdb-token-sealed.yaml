@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: filmregal-tmdb
+  namespace: filmregal
+spec:
+  encryptedData:
+    token: AgB/5dMFeaUdkY6KH2FDM6GRzLU8qGPJnRljtyX7SiMaO8S7JLGTTvZZNvhJzNwM8gdT433Z/bp2PSR01AMQC/P+VqgQibr+jO7fAxVS4H74HBnLCG5ZHQY2mQ0mb62UZ0v1KpLp1B+WdvzhOnpMPUc6J25eebouCwW2eTbf3fMA3tDjyfeFdXKV0e93bPCNtQGUkTzrVCpqS1ol/GMeJNjDPiVJP0BgyaA1sfUXjZTKEOt1wrsc6+wd0BEMwE2XDOTH3U2lUa5mSKSh1ccqthSCD6jFRdERwvMDJRS8SMeLZZj1+8IrSvgnmZfHakmVVX7icHTIrzSRlDhV0OMDsrpQhQxttTte0TBi7UJUke6ye/7E76mde+aS29BBpCoSmktZJ6LaJAdDbjeO0ftiTDnsWpL449WJDOZf2m5gRxSUEm6dNkzc8o96RxnrtV6Nkb1n6DfP26eOrwe7uHjrFxp6PAuunsHRvMYgWtUX3v9qFSYXuAPRZw/EpFbEXOlCvO3LRN+8QWw66KDzarDd0OY2O0QgblTupxYESVot5DXSydS2SUgdgH28HXf1UcJRT/eN/9SN07bpozjbe+scCqRqXRV83yify5eJ4xAl2vGvucdHzm/BMArojs+tIc0oGj898xLSYBahi5vDevTw+nbzNq5/3jiAiFa4kAnmwp4S8u0cLonBKaMqCR1/OYdF2MStDgcXk0p6yAj6F3XxPn1f1hS4tz0tDp38WsGf93dkQVuE7xiy4dnj9B+kbCen6DNiaGz7IguM5qHhD2YcrzG+mMkd17EWc2Ani0SWG3gbZfYhbqulKQC8Y/v8/GwfNeMgfMDDZRvIgKSv/MVNMOu6Dzjw85L05tKECet7PDUXJxsJZV1ZMDTheO9vSiYpkgChYcmfh6jgi88e2Vjb5iVquIShjcmEy7cctRIuyqmR3DtqyFzbrGtzPwq8xrqyrItn9ZU2AZg7kPSmIJ+ymcBRMJh1loRFoUewqlDx+NmAfYLYP3vmdW/2OG9jidnRDg==
+  template:
+    metadata:
+      name: filmregal-tmdb
+      namespace: filmregal
+    type: Opaque

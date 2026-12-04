@@ -10,12 +10,9 @@ metadata:
 spec:
   project: default
   source:
-    # Private repo, read through the deploy key in
-    # manifests/argocd/filmregal-repo-sealed.yaml. Manifests and code live
-    # there, the kustomization is at its root.
-    repoURL: git@github.com:Nebu2k/filmregal.git
+    repoURL: https://github.com/Nebu2k/kubernetes-homelab
     targetRevision: main
-    path: .
+    path: manifests/filmregal
   destination:
     server: https://kubernetes.default.svc
     namespace: filmregal

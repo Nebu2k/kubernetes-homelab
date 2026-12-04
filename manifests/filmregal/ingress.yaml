@@ -1,0 +1,27 @@
+# Internal only: no Cloudflare record for this host. Filmregal has no login,
+# so whoever reaches Traefik reaches it, the isolated VLANs allowed to reach
+# Traefik included. Accepted on 01.12.2026, no ipAllowList.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: filmregal
+  namespace: filmregal
+  annotations:
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Filmregal"
+    gethomepage.dev/description: "Filme, Merkliste, Bewertungen"
+    gethomepage.dev/group: "Applications"
+    gethomepage.dev/icon: "mdi-filmstrip"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: filme.elmstreet79.de
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: filmregal
+                port:
+                  number: 80
