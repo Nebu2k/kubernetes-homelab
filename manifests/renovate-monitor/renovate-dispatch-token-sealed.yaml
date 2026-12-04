@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: renovate-dispatch-token
+  namespace: monitoring
+spec:
+  encryptedData:
+    token: AgCBCwp9g06lNrCFjZDrs/B7SzWoGSxl1i/on3lF51w04YtlOufk7kzwJh5D6JWEdpWsKyzcdQNA4CYv8ZiK19Qfb9/Wo25GUFLurm+6Si/eeXerAF8xfoiLkqpXZKS6GnT8LR59WFc1o3en0bfTlrQ078cBZCmyUHMAYljTP2KGNQcOcR/ouwS48aWC1IOfj17teZemVaLtCCUJ7nSfuvVge8d92t1Ve6BwWE/peycL9iI7e3ps1+aVYzZxvRORYOEcVBLds0LwUqFrFtW3suZ+1RdXCp/19nJyoOQwK6SDdv0tBAIIMb/qejFQGSMYQC5EotqHJYu1y/qWCqD8YwbuCwH1e1WJaB7vK8U6kcpBy04IRjM11eQqkK5R2sLwcyj3h0xSyHKb5khfQc3fsZntUGhN7XXCoyT2NyhOmlQp5ea4hkhGtYbRa627TpuWBEcAT7s2k8OJsDreaqlxk8aKtZ45PJRN6LxN7p82h4qKN5EfZ/MI18LbB7KfggS/d0ncxpT5qUUVm5Et67o9oRrr/qNqtx03zBvzEZS6mpGT/rigEz46oKy9vxlSnSNYNzOLZRVt0gKCCJdQ+ZgbvwYOgZd/temdTs29H2juVyQIegd6y4ivJ9yF7MmdnuxNkyKMpp6r6wumafYr6aB3L1A06I+fPwUgu7Sle2ivIg5lj7WDzENlnNyEwZggmHfvyWVVV2K+k0nv9p23iq4kYTwwXhq7wWopkoicFiJI2m+YO9lr3r82/KUISpbh1MCAOLynjnQ3PMPx4ZF7nSN7B+LtIp3A/mEc9xuWgK/U80uP6PLy5a4mJpP45UN2h58=
+  template:
+    metadata:
+      name: renovate-dispatch-token
+      namespace: monitoring
+    type: Opaque

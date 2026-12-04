@@ -10,3 +10,5 @@ resources:
   - renovate-cronjob.yaml
   - manual-update-cronjob.yaml
   - eol-cronjob.yaml
+  - renovate-dispatch-cronjob.yaml
+  - renovate-dispatch-token-sealed.yaml

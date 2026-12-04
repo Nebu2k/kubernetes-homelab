@@ -11,8 +11,10 @@ on:
     # most TWO PRs: after the first it restarts the repository job once, and
     # the recursive call is passed canRetry=false, which ends it.
     #
-    # Every two hours gives 24 merges a day of headroom. The buffer against
-    # freshly broken releases is minimumReleaseAge, not the cron.
+    # Every two hours gives 24 merges a day of headroom. GitHub drops most of
+    # these runs, so the CronJob renovate-dispatch in the cluster starts one
+    # through workflow_dispatch whenever none ran for 100 minutes. The buffer
+    # against freshly broken releases is minimumReleaseAge, not the cron.
     #
     # Minute 23, not 0: GitHub delays and drops scheduled runs at the top of
     # the hour first.

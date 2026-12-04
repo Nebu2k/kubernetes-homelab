@@ -1,0 +1,12 @@
+# kubeseal --format=yaml --controller-namespace=kube-system < manifests/renovate-monitor/renovate-dispatch-token-unsealed.yaml > manifests/renovate-monitor/renovate-dispatch-token-sealed.yaml
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: renovate-dispatch-token
+  namespace: monitoring
+type: Opaque
+stringData:
+  # Fine-grained PAT, repository Nebu2k/kubernetes-homelab only,
+  # permission Actions: Read and write.
+  token: "github_pat_xxxxxxxxxxxxxxx"

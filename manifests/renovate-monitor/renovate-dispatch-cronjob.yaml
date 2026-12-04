@@ -1,0 +1,94 @@
+# Starts renovate.yml through workflow_dispatch when GitHub's own schedule has
+# not run it for 100 minutes. GitHub drops most of the scheduled runs, and the
+# run frequency is the automerge throughput (two PRs per run).
+#
+# Needs a fine-grained PAT for kubernetes-homelab with Actions: Read and write,
+# nothing else. A failed job is caught by KubeJobFailed and removed after a day.
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: renovate-dispatch
+  namespace: monitoring
+  labels:
+    app.kubernetes.io/name: renovate-dispatch
+  annotations:
+    argocd.argoproj.io/ignore-healthcheck: "true"
+spec:
+  # Minute 53 stays clear of the workflow's own cron at minute 23.
+  schedule: "53 * * * *"
+  timeZone: "Etc/UTC"
+  successfulJobsHistoryLimit: 1
+  failedJobsHistoryLimit: 1
+  concurrencyPolicy: Forbid
+  jobTemplate:
+    spec:
+      backoffLimit: 0
+      ttlSecondsAfterFinished: 86400
+      template:
+        metadata:
+          labels:
+            app.kubernetes.io/name: renovate-dispatch
+        spec:
+          restartPolicy: Never
+          securityContext:
+            seccompProfile:
+              type: RuntimeDefault
+          containers:
+            - name: dispatch
+              image: python:3.15-alpine
+              env:
+                - name: GITHUB_TOKEN
+                  valueFrom:
+                    secretKeyRef:
+                      name: renovate-dispatch-token
+                      key: token
+              command:
+                - python3
+                - -c
+                - |
+                  import datetime, json, os, sys, urllib.error, urllib.request
+
+                  BASE = "https://api.github.com/repos/Nebu2k/kubernetes-homelab/actions/workflows/renovate.yml"
+                  MIN_GAP_MINUTES = 100
+
+                  def call(method, path, body=None):
+                      request = urllib.request.Request(
+                          BASE + path,
+                          method=method,
+                          data=None if body is None else json.dumps(body).encode(),
+                          headers={
+                              "Accept": "application/vnd.github+json",
+                              "Authorization": "Bearer " + os.environ["GITHUB_TOKEN"],
+                              "User-Agent": "renovate-dispatch",
+                          },
+                      )
+                      try:
+                          with urllib.request.urlopen(request, timeout=30) as response:
+                              raw = response.read()
+                              return json.loads(raw) if raw else None
+                      except urllib.error.HTTPError as error:
+                          sys.exit(f"GitHub API answered {error.code} for {method} {path}")
+
+                  # Queued and running runs count too: concurrency would only
+                  # queue another one behind them.
+                  runs = call("GET", "/runs?per_page=1")["workflow_runs"]
+                  if runs:
+                      created = datetime.datetime.fromisoformat(runs[0]["created_at"].replace("Z", "+00:00"))
+                      gap = (datetime.datetime.now(datetime.timezone.utc) - created).total_seconds() / 60
+                      if gap < MIN_GAP_MINUTES:
+                          print(f"last run started {gap:.0f} min ago ({runs[0]['event']}), nothing to do")
+                          sys.exit(0)
+                      print(f"last run started {gap:.0f} min ago, dispatching")
+                  call("POST", "/dispatches", {"ref": "main"})
+                  print("renovate.yml dispatched")
+              resources:
+                requests:
+                  cpu: 10m
+                  memory: 32Mi
+              securityContext:
+                allowPrivilegeEscalation: false
+                readOnlyRootFilesystem: true
+                runAsNonRoot: true
+                runAsUser: 65534
+                capabilities:
+                  drop: ["ALL"]
