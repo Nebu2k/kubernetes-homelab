@@ -51,6 +51,7 @@ kubernetes-homelab/
 │   ├── csi-driver-smb/
 │   ├── etcd-backup/
 │   ├── external-services/
+│   ├── filmregal/
 │   ├── fr24/
 │   ├── gatus/
 │   ├── home-assistant/
@@ -154,6 +155,7 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **backup-monitor**: s3-backup-monitor-credentials
 - **cert-manager**: cloudflare-api-token
 - **etcd-backup**: s3-credentials
+- **filmregal**: tmdb-token
 - **fr24**: fr24-secret
 - **gatus**: gatus-heartbeat
 - **home-assistant**: s3-archive-credentials, wol-ssh-key
