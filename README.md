@@ -164,6 +164,7 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **piaware**: piaware-secret
 - **proxmox-exporter**: pve-api-credentials
 - **readsb**: feeder-uuid-secret, readsb-secret
+- **renovate-monitor**: renovate-dispatch-token
 - **security-insights**: cloudflare-insights-token
 - **teslamate**: s3-backup-credentials, teslamate-secret
 - **unifi-poller**: unifi-config
