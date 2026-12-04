@@ -32,7 +32,7 @@ installs it once for the bootstrap.
 | 9 | homepage, mealie, paperless-ngx |
 | 11 | backup-monitor, proxmox-exporter, renovate-monitor, rpi5-fan, security-insights, syslog, zahlen |
 | 12 | argocd-config |
-| 13 | filmregal |
+| 13 | filmregal, moviesheet |
 | 14 | readsb |
 | 15 | fr24, piaware |
 | 16 | external-services |
@@ -42,7 +42,7 @@ installs it once for the bootstrap.
 ```text
 kubernetes-homelab/
 ├── bootstrap/root-app.yaml    # App-of-Apps, the only thing applied by hand
-├── apps/                      # 35 ArgoCD Applications, one per component (waves above)
+├── apps/                      # 36 ArgoCD Applications, one per component (waves above)
 ├── manifests/                 # what those Applications point at
 │   ├── argocd/
 │   ├── backup-monitor/
@@ -61,6 +61,7 @@ kubernetes-homelab/
 │   ├── mealie/
 │   ├── metallb/
 │   ├── metrics-server/
+│   ├── moviesheet/
 │   ├── paperless-ngx/
 │   ├── piaware/
 │   ├── proxmox-exporter/
@@ -155,13 +156,14 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **backup-monitor**: s3-backup-monitor-credentials
 - **cert-manager**: cloudflare-api-token
 - **etcd-backup**: s3-credentials
-- **filmregal**: tmdb-token
+- **filmregal**: notify-webhook, tmdb-token
 - **fr24**: fr24-secret
 - **gatus**: gatus-heartbeat
 - **home-assistant**: s3-archive-credentials, wol-ssh-key
 - **kube-prometheus-stack**: alertmanager-notifications, aws-credentials, grafana-admin, home-assistant-token
 - **longhorn**: nas-cifs-secret
 - **mealie**: mealie-backup-token, mealie-secrets, s3-mealie-backup-credentials
+- **moviesheet**: notify-webhook, tmdb-token
 - **paperless-ngx**: paperless-secrets, s3-backup-credentials, smb-credentials
 - **piaware**: piaware-secret
 - **proxmox-exporter**: pve-api-credentials
