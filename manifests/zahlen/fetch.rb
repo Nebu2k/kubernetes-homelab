@@ -484,10 +484,11 @@ def fetch_apple_ads
       timezone: r['timezone'], created: r['creationTime'], status: r['systemStatus'], report: nil }
   end
 
+  states = {}
   accounts.each do |acc|
     next unless acc[:features].any? { |f| f.start_with?('APPSTORE_APP') }
 
-    created = (Date.iso8601(acc[:created].to_s[0, 10]) rescue Date.new(FIRST_YEAR, 1, 1))
+    created =(Date.iso8601(acc[:created].to_s[0, 10]) rescue Date.new(FIRST_YEAR, 1, 1))
     month = Date.new(created.year, created.month, 1)
     yesterday = TODAY - 1
     counts = Hash.new(0)
@@ -506,9 +507,41 @@ def fetch_apple_ads
     end
     acc[:report] = counts[:refused].positive? ? 'refused' : 'ok'
     error("Apple Ads #{acc[:name]}: Berichte verweigert (HTTP 403)") if counts[:refused].positive?
-    log("  #{acc[:name]}: #{counts.map { |k, v| "#{k}=#{v}" }.join(' ')}")
+    acc[:campaigns] = fetch_ads_campaign_states(acc[:id], states)
+    log("  #{acc[:name]}: #{counts.map { |k, v| "#{k}=#{v}" }.join(' ')}, Kampagnen #{acc[:campaigns]}")
   end
+  write_atomic(File.join(RAW, 'apple-ads', 'campaigns.json'), JSON.pretty_generate(states))
   write_atomic(File.join(RAW, 'apple-ads', 'accounts.json'), JSON.pretty_generate(accounts))
+end
+
+# The state of every campaign as Apple holds it now, today's answer only. The
+# reports carry a campaign's state only from the last month it was active in,
+# so a campaign that is switched on but quiet would read as stale there. This
+# is what tells the page whether an Advanced campaign, which bills every tap
+# whether or not anybody buys, is still switched on. Basic answers 403 here
+# (measured 30.11.2026), which is expected and not an error.
+def fetch_ads_campaign_states(account, states)
+  list = []
+  offset = 0
+  loop do
+    code, d = ads_request(:post, '/v1/campaigns/query', account: account,
+                          body: { pagination: { offset: offset, pageSize: 1000 } })
+    return 'refused' if code == 403
+    unless code == 200
+      error("Apple Ads #{account} Kampagnen: HTTP #{code} #{ads_detail(d)}")
+      return 'error'
+    end
+
+    page = Array(d['result'])
+    list.concat(page.map do |c|
+      { id: c['id'].to_s, name: c['name'], app: c['promotedObjectId'].to_s, status: c['status'],
+        display: c['displayStatus'], deleted: c['deleted'] }
+    end)
+    offset += page.size
+    break if page.empty? || offset >= d.dig('pagination', 'totalCount').to_i
+  end
+  states[account] = list
+  'ok'
 end
 
 # Reads the archived months into rows of
@@ -555,6 +588,19 @@ def aggregate_apple_ads(fx)
   rescue StandardError => e
     error("Apple Ads #{File.basename(file)}: #{e.message}")
   end
+  # Today's state wins over the one from the reports, and a campaign that is
+  # switched on without any activity yet appears too. `state` is Apple's switch
+  # (ENABLED or PAUSED); it is missing where the account refuses the query.
+  live = File.join(RAW, 'apple-ads', 'campaigns.json')
+  if File.exist?(live)
+    JSON.parse(File.read(live)).each do |account, list|
+      list.each do |c|
+        m = campaigns[c['id']] ||= { name: c['name'], app: c['app'], account: account, status: nil, deleted: false }
+        m.merge!(name: c['name'], state: c['status'], deleted: c['deleted'] || false)
+        m[:status] = c['display'] if c['display']
+      end
+    end
+  end
   # Nine rows in ten are a country with a few impressions and nothing else.
   # Those fold into one row per day and campaign without a country, which
   # keeps data.json small; the archive keeps them per country.
@@ -567,7 +613,7 @@ def aggregate_apple_ads(fx)
   kinds = { 'APPSTORE_APP_MANUAL' => 'Advanced', 'APPSTORE_APP_AUTOMATED' => 'Basic' }
   accounts = accounts.select { |a| a['features'].any? { |f| f.start_with?('APPSTORE_APP') } }.map do |a|
     { id: a['id'], name: a['name'], kind: a['features'].filter_map { |f| kinds[f] }.first, report: a['report'],
-      currency: a['currency'], from: span.dig(a['id'], 0), to: span.dig(a['id'], 1) }
+      campaigns: a['campaigns'], currency: a['currency'], from: span.dig(a['id'], 0), to: span.dig(a['id'], 1) }
   end
   out = folded.sort.map { |(day, app, campaign, cc), v| [day, app, campaign, cc, v[0].round(4), *v[1, 4].map(&:to_i)] }
   [out, campaigns, accounts, unconverted.transform_values { |x| x.round(2) }]

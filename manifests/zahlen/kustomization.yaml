@@ -27,6 +27,7 @@ configMapGenerator:
     files:
       - web/index.html
       - web/app.js
+      - web/alerts.js
       - web/style.css
       - web/favicon.ico
       - web/favicon-192.png

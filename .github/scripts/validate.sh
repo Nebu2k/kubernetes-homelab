@@ -271,6 +271,20 @@ validate_scripts() {
     printf '%s\n' "$out" | grep -E -A4 'Failure:|Error:|runs,' | head -40 | sed 's/^/    /'
     failures=$((failures + 1))
   fi
+
+  # zahlen: alerts_test.mjs guards the page's Apple Ads profit check, the only
+  # warning about ad losses since the guard on the Mac was retired. The check
+  # runs in the browser, so any current Node will do (the runner brings one).
+  if ! command -v node >/dev/null; then
+    echo "${RED}✗ zahlen/alerts_test.mjs${RESET}: node not found"
+    failures=$((failures + 1))
+  elif out=$(node --test manifests/zahlen/alerts_test.mjs 2>&1); then
+    echo "${GREEN}✓ zahlen/alerts_test.mjs${RESET} (node $(node --version)) $(printf '%s' "$out" | grep -E '^ℹ pass' | sed 's/ℹ //')"
+  else
+    echo "${RED}✗ zahlen/alerts_test.mjs${RESET}"
+    printf '%s\n' "$out" | grep -E -B2 -A6 '✖' | head -40 | sed 's/^/    /'
+    failures=$((failures + 1))
+  fi
 }
 
 case "${1:-all}" in

@@ -155,6 +155,13 @@ a.tile-link:hover { border-color: var(--axis); }
 .tile.attention { border-color: var(--down); box-shadow: inset 3px 0 0 var(--down); }
 .tile.attention .value { color: var(--down); }
 
+/* Apple Ads profit check above the tiles, independent of the filter. */
+.card.alerts { border-color: var(--down); box-shadow: inset 3px 0 0 var(--down); }
+.card.alerts h2 { color: var(--down); }
+.card.alerts ul { margin: 8px 0 4px; padding-left: 1.2em; }
+.card.alerts li { margin: 6px 0; }
+.ok-line { color: var(--text-2); font-size: 0.9rem; margin: 0 0 16px; }
+
 /* Reviews */
 h3 { font-size: 1rem; margin: 16px 0 8px; font-weight: 620; }
 .inline-filters { margin: 0 0 4px; }
@@ -191,5 +198,5 @@ h3 { font-size: 1rem; margin: 16px 0 8px; font-weight: 620; }
 }
 @media (forced-colors: active) {
   .legend .key, .swatch, .tooltip .t-key { forced-color-adjust: none; border: 1px solid CanvasText; }
-  .review.open, .tile.attention { border-width: 3px; }
+  .review.open, .tile.attention, .card.alerts { border-width: 3px; }
 }

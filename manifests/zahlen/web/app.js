@@ -35,6 +35,9 @@
   let DATA = null;
   let ENTITIES = [];
   let BY_ID = new Map();
+  // Apple Ads profit check from alerts.js; independent of the filter, so it
+  // is computed once per data.json.
+  let ALERTS = { warnings: [], window: null };
   const state = { range: '30', app: 'all', cc: 'all' };
 
   // ---------- helpers ----------
@@ -201,9 +204,9 @@
       tile('Rückgaben', NF.format(cur.ref),
         cur.ref ? `${EUR.format(cur.refeur)} erstattet${cur.eur + cur.refeur > 0 ? `, ${PCT1.format(cur.refeur / (cur.eur + cur.refeur))} des Bruttoerlöses` : ''}` : 'keine im Zeitraum',
         delta(cur.ref, pv.ref, p, false, false, true)),
-      tile('Apple Ads', readable ? EUR.format(ads.eur) : '–',
+      adsTile(tile('Apple Ads', readable ? EUR.format(ads.eur) : '–',
         readable ? [`${NF.format(ads.inst)} Installationen über Werbung`, missingNote()].filter(Boolean).join(' · ') : adsAbsent(),
-        readable ? delta(ads.eur, pads.eur, p, true, true) : null),
+        readable ? delta(ads.eur, pads.eur, p, true, true) : null)),
       tile('Erlös nach Werbung', readable ? EUR.format(cur.eur - ads.eur) : '–',
         ['Erlös minus Apple Ads', missingNote()].filter(Boolean).join(', '),
         readable ? delta(cur.eur - ads.eur, pv.eur - pads.eur, p, true) : null),
@@ -211,6 +214,33 @@
       tile('Käufe in Apps', NF.format(cur.iap), `Promo-Codes eingelöst ${NF.format(cur.promo)}`, delta(cur.iap, pv.iap, p, false)),
       reviewTile()
     );
+  }
+
+  // The Apple Ads tile turns red while the profit check above warns.
+  function adsTile(node) {
+    if (ALERTS.warnings.length) node.classList.add('attention');
+    return node;
+  }
+
+  // ---------- Apple Ads profit check ----------
+
+  function renderAlerts() {
+    const box = document.getElementById('alerts');
+    if (!adsAccounts().length) { box.replaceChildren(); return; }
+    const w = ALERTS.window;
+    const span = w ? `${fmtDay(w.from)} bis ${fmtDay(w.to)}` : 'keine Werbedaten';
+    if (!ALERTS.warnings.length) {
+      box.className = '';
+      box.replaceChildren(h('p', { class: 'ok-line' },
+        `Apple Ads im Gewinn: keine laufende Kampagne hat in den letzten 30 Tagen (${span}) mehr gekostet, ` +
+        'als ihre neuen Downloads im Schnitt einbringen, und keine Advanced-Kampagne ist eingeschaltet. Gilt für alle Apps, unabhängig vom Filter.'));
+      return;
+    }
+    box.className = 'card alerts';
+    box.replaceChildren(
+      h('h2', {}, ALERTS.warnings.length === 1 ? 'Warnung: Apple Ads' : `${NF.format(ALERTS.warnings.length)} Warnungen: Apple Ads`),
+      h('p', { class: 'card-sub' }, `Geprüft für alle Apps, unabhängig vom Filter, Werbedaten vom ${span}.`),
+      h('ul', {}, ALERTS.warnings.map((x) => h('li', {}, x.text))));
   }
 
   // ---------- stacked column chart ----------
@@ -913,6 +943,9 @@
         ? `Apple Ads, Werbekonto „${a.name}“${kind}: Ausgaben je Tag (UTC) vom ${a.from ? fmtDay(a.from) : '–'} bis ${a.to ? fmtDay(a.to) : '–'}, aus der Platform API.`
         : `Apple Ads, Werbekonto „${a.name}“${kind}: Berichte per API nicht lesbar, Ausgaben fehlen.`);
     }
+    if (adsAccounts().length) {
+      items.push('Prüfung Apple Ads (oben): Advanced rechnet jeden Tipp ab, deshalb warnt jede eingeschaltete Advanced-Kampagne. Je App zählen die Ausgaben der nicht pausierten Kampagnen in den letzten 30 Tagen der Werbedaten gegen ihre neuen Downloads mal dem Erlös, den ein Erst-Download in den letzten 12 Monaten im Schnitt gebracht hat. Erneute Downloads bringen nichts und zählen deshalb nicht. Es gibt keinen Wächter mehr, der Kampagnen selbst pausiert.');
+    }
     const adsUnc = Object.entries(m.ads_unconverted || {});
     if (adsUnc.length) items.push(`Apple Ads nicht umgerechnet (keine EZB-Kurse): ${adsUnc.map(([c, v]) => `${NF.format(v)} ${c}`).join(', ')}.`);
     const list = h('ul', {}, items.map((t) => h('li', {}, t)));
@@ -929,6 +962,7 @@
     const prev = p.prev ? sum(rows(p.prev.start, p.prev.end)) : null;
     const name = state.app === 'all' ? 'alle Apps' : (BY_ID.get(state.app) || {}).name;
     document.getElementById('range-note').textContent = `${fmtDay(p.start)} bis ${fmtDay(p.end)} · ${name}`;
+    renderAlerts();
     renderTiles(p, cur, prev);
     renderChart(document.getElementById('chart-downloads'), 'Erst-Downloads', chartData(p, list, downloads), (v) => NF.format(v), (v) => NF.format(v));
     renderChart(document.getElementById('chart-proceeds'), 'Erlös', chartData(p, list, (r) => r[D.eur]), (v) => EUR.format(v), moneyAxis);
@@ -950,6 +984,12 @@
       slot: a.first_seen && slot < SLOTS ? ++slot : null
     }));
     BY_ID = new Map(ENTITIES.map((e) => [e.id, e]));
+    try {
+      ALERTS = window.zahlenAdsAlerts(DATA);
+    } catch (e) {
+      // A broken check must not look like a passed one.
+      ALERTS = { warnings: [{ kind: 'error', text: `Prüfung Apple Ads fehlgeschlagen (${e.message}); Gewinn ungeprüft.` }], window: null };
+    }
     const select = document.getElementById('app-select');
     for (const e of ENTITIES.filter((x) => x.first_seen)) select.append(h('option', { value: e.id }, e.name));
     readState();

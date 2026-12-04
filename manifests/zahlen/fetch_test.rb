@@ -89,6 +89,13 @@ class FetchTest < Minitest::Test
                                                    { date: (Date.iso8601(day) + 1).iso8601 }] },
                                quiet.('DE', 3), quiet.('FR', 4)] },
               pagination: { offset: 0, pageSize: 3, totalCount: 3 } }]
+    in ['POST', '/v1/campaigns/query']
+      # Basic answers 403 here, like the real one does.
+      return [403, { error: { code: 'FORBIDDEN', message: 'no access' } }] if account == '2'
+
+      [200, { result: [{ id: 7, name: 'Kampagne neu', promotedObjectId: '42', status: 'PAUSED', displayStatus: 'PAUSED', deleted: false },
+                       { id: 8, name: 'Still', promotedObjectId: '43', status: 'ENABLED', displayStatus: 'ON_HOLD', deleted: false }],
+              pagination: { offset: 0, pageSize: 2, totalCount: 2 } }]
     else
       [404, { error: { code: 'NOT_FOUND' } }]
     end
@@ -160,7 +167,19 @@ class FetchTest < Minitest::Test
     # the bare-date days carry no activity and produce no rows at all.
     assert_equal [[days.first, '42', '7', '', 0.0, 7, 0, 0, 0], [days.first, '42', '7', 'US', 2.5, 100, 5, 2, 1]], first
     assert_equal days.size * 2, rows.size
-    assert_equal 'Kampagne', campaigns['7'][:name]
+    # Today's campaign query renames and pauses 7, which the reports still show as running.
+    assert_equal ['Kampagne neu', 'PAUSED', 'PAUSED'], campaigns['7'].values_at(:name, :state, :status)
+  end
+
+  # The page warns about an Advanced campaign that is switched on; it can only
+  # do so if a quiet one, without any report row, reaches data.json too.
+  def test_campaign_states_come_from_todays_query
+    out = run_quietly { fetch_apple_ads }
+    _rows, campaigns, list, = aggregate_apple_ads(load_fx)
+    assert_equal({ name: 'Still', app: '43', account: '1', status: 'ON_HOLD', deleted: false, state: 'ENABLED' }, campaigns['8'])
+    assert_equal({ '1' => 'ok', '2' => 'refused' }, list.to_h { |a| [a[:id], a[:campaigns]] })
+    refute($errors.any? { |e| e.include?('Kampagnen') }, 'Basic refusing the campaign query is expected, not an error')
+    assert_includes out, 'Kampagnen refused'
   end
 
   # --- no credential in a log ---
