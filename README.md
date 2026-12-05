@@ -350,7 +350,7 @@ or an expired key, the controller logs say which.
 
 | Component | Version |
 |-----------|---------|
-| ArgoCD | 10.20.2 |
+| ArgoCD | 10.20.4 |
 | Blocky | v0.38.0 |
 | Cert Manager | v1.21.3 |
 | csi-driver-smb | 1.20.4 |
