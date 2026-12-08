@@ -41,6 +41,34 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A failed validate run on a Renovate PR is never retried by itself, e.g.
+  # when Docker Hub has not yet added the arm64 build to a fresh tag. Retry
+  # it up to three times, at least two hours apart.
+  rerun-failed-checks:
+    if: inputs.dryRun != true
+    runs-on: ubuntu-latest
+    permissions:
+      actions: write
+      pull-requests: read
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - name: Rerun failed validate runs on Renovate PRs
+        run: |
+          cutoff=$(date -u -d '2 hours ago' +%Y-%m-%dT%H:%M:%SZ)
+          gh pr list --state open --json number,headRefName,headRefOid \
+            --jq '.[] | select(.headRefName | startswith("renovate/")) | "\(.number) \(.headRefOid)"' |
+          while read -r pr sha; do
+            gh run list --workflow validate.yml --commit "$sha" --limit 1 \
+              --json databaseId,conclusion,attempt,updatedAt \
+              --jq ".[] | select(.conclusion == \"failure\" and .attempt < 4 and .updatedAt < \"$cutoff\") | .databaseId" |
+            while read -r run; do
+              echo "PR #$pr: rerunning validate run $run"
+              gh run rerun "$run" --failed
+            done
+          done
+
   renovate:
     name: Run Renovate
     runs-on: ubuntu-latest
