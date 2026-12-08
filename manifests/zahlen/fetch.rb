@@ -939,7 +939,7 @@ end
 # snapshot and the ongoing request overlap), the latest processing date wins.
 ANALYTICS_DIMENSIONS = {
   'app-downloads-standard' => ['Download Type', 'Source Type'],
-  'app-downloads-detailed' => ['Source Type', 'Campaign'],
+  'app-downloads-detailed' => ['Download Type', 'Source Type', 'Source Info', 'Campaign'],
   'app-store-discovery-and-engagement-standard' => ['Event', 'Source Type'],
   'app-store-discovery-and-engagement-detailed' => ['Event', 'Campaign'],
   'app-store-installation-and-deletion-standard' => ['Event', 'Download Type'],

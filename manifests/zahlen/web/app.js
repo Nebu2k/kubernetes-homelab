@@ -861,12 +861,23 @@
     const events = group('app-store-discovery-and-engagement-standard', 0);
     const campaigns = new Map();
     for (const r of list) {
-      if (r[2] === 'app-downloads-detailed' && r[4]) {
-        const c = campaigns.get(r[4]) || { dl: 0, ev: {} }; c.dl += r[5]; campaigns.set(r[4], c);
+      // app-downloads-detailed: [day, app, report, type, source, source info, campaign, n]
+      if (r[2] === 'app-downloads-detailed' && r[6]) {
+        const c = campaigns.get(r[6]) || { dl: 0, ev: {} }; c.dl += r[7]; campaigns.set(r[6], c);
       }
       if (r[2] === 'app-store-discovery-and-engagement-detailed' && r[4]) {
         const c = campaigns.get(r[4]) || { dl: 0, ev: {} }; c.ev[r[3]] = (c.ev[r[3]] || 0) + r[5]; campaigns.set(r[4], c);
       }
+    }
+    // Referring web domain or app bundle ID. Apple leaves most of them out (privacy
+    // threshold), those land in one row per referrer type.
+    const referrers = new Map();
+    for (const r of list) {
+      if (r[2] !== 'app-downloads-detailed' || !/referrer/i.test(r[4])) continue;
+      const key = `${r[4]}|${r[5]}`;
+      const t = referrers.get(key) || { source: r[4], info: r[5] || 'ohne Angabe', first: 0, all: 0 };
+      t.all += r[7]; if (r[3] === 'First-time download') t.first += r[7];
+      referrers.set(key, t);
     }
     const evNames = [...new Set([...campaigns.values()].flatMap((c) => Object.keys(c.ev)))].sort();
     const parts = [];
@@ -903,10 +914,14 @@
       events.length ? events.map(([k, n]) => h('tr', {}, h('th', { scope: 'row' }, de(k)), h('td', {}, NF.format(n)))) : h('tr', {}, h('td', { colspan: 2 }, 'Keine Daten im Zeitraum.')))));
     parts.push(h('div', { class: 'table-wrap' }, table(`Downloads nach Herkunft, ${p.label}`, ['Herkunft', 'Downloads'],
       source.length ? source.map(([k, n]) => h('tr', {}, h('th', { scope: 'row' }, de(k)), h('td', {}, NF.format(n)))) : h('tr', {}, h('td', { colspan: 2 }, 'Keine Daten im Zeitraum.')))));
+    const ref = [...referrers.values()].sort((a, b) => b.all - a.all);
+    parts.push(h('div', { class: 'table-wrap' }, table(`Verweise von Webseiten und Apps, ${p.label}`, ['Quelle', 'Art', 'Erst-Downloads', 'Downloads gesamt'],
+      ref.length ? ref.map((t) => h('tr', {}, h('th', { scope: 'row' }, t.info), h('td', {}, de(t.source)), h('td', {}, NF.format(t.first)), h('td', {}, NF.format(t.all))))
+        : h('tr', {}, h('td', { colspan: 4 }, 'Keine Verweise im Zeitraum.')))));
     const camp = [...campaigns.entries()].sort((a, b) => b[1].dl - a[1].dl);
     parts.push(h('div', { class: 'table-wrap' }, table(`Kampagnen, ${p.label}`, ['Kampagne', 'Downloads', ...evNames.map(de)],
       camp.length ? camp.map(([k, c]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', {}, NF.format(c.dl)), evNames.map((e) => h('td', {}, NF.format(c.ev[e] || 0)))))
-        : h('tr', {}, h('td', { colspan: 2 + evNames.length }, 'Keine Kampagnen im Zeitraum.')))));
+        : h('tr', {}, h('td', { colspan: 2 + evNames.length }, 'Keine Kampagnen im Zeitraum. Apple zählt hier nur Aufrufe über App-Store-Links mit Kampagnen-Parameter (ct=), keine Apple-Ads-Kampagnen.')))));
     box.replaceChildren(...parts);
   }
 
@@ -928,7 +943,7 @@
     if ((DATA.reviews || []).length || rt.to) {
       items.push('Rezensionen mit Text aus App Store Connect, vollständig bei jedem Abruf. Hervorgehoben sind nur Rezensionen mit höchstens drei Sternen oder einer Frage, die noch keine Antwort haben oder nach der Antwort geändert wurden.');
     }
-    items.push('Löschungen und Sitzungen aus Apples Analytics-Berichten: nur Geräte, die Analysedaten teilen, kleine Werte lässt Apple aus Datenschutzgründen weg. Beides sind Untergrenzen.');
+    items.push('Löschungen und Sitzungen aus Apples Analytics-Berichten: nur Geräte, die Analysedaten teilen, kleine Werte lässt Apple aus Datenschutzgründen weg. Beides sind Untergrenzen. Gleiches gilt für die Verweise von Webseiten und Apps: Der detaillierte Bericht lässt noch mehr aus als die Herkunftstabelle, und die Quelle nennt Apple nur selten.');
     const bundles = ENTITIES.filter((e) => e.bundle);
     if (bundles.length) items.push(`${bundles.map((e) => e.name).join(', ')}: App-Bündel; Apple teilt den Erlös nicht auf die einzelnen Apps auf.`);
     const unc = Object.entries(m.unconverted_daily || {});
