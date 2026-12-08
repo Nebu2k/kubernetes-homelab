@@ -852,17 +852,20 @@
       if (DATA.meta.analytics_notes.length) box.append(h('ul', {}, DATA.meta.analytics_notes.map((n) => h('li', { class: 'muted' }, n))));
       return;
     }
-    const group = (report, dimIndex) => {
+    // Apple's download reports also count restores and every auto or manual
+    // update, so only first-time downloads and redownloads are kept.
+    const FIRST = 'First-time download', AGAIN = 'Redownload';
+    const group = (report, dimIndex, keep = () => true) => {
       const m = new Map();
-      for (const r of list) if (r[2] === report) m.set(r[3 + dimIndex], (m.get(r[3 + dimIndex]) || 0) + r[r.length - 1]);
+      for (const r of list) if (r[2] === report && keep(r)) m.set(r[3 + dimIndex], (m.get(r[3 + dimIndex]) || 0) + r[r.length - 1]);
       return [...m.entries()].filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
     };
-    const source = group('app-downloads-standard', 1);
+    const source = group('app-downloads-standard', 1, (r) => r[3] === FIRST);
     const events = group('app-store-discovery-and-engagement-standard', 0);
     const campaigns = new Map();
     for (const r of list) {
       // app-downloads-detailed: [day, app, report, type, source, source info, campaign, n]
-      if (r[2] === 'app-downloads-detailed' && r[6]) {
+      if (r[2] === 'app-downloads-detailed' && r[6] && r[3] === FIRST) {
         const c = campaigns.get(r[6]) || { dl: 0, ev: {} }; c.dl += r[7]; campaigns.set(r[6], c);
       }
       if (r[2] === 'app-store-discovery-and-engagement-detailed' && r[4]) {
@@ -873,10 +876,10 @@
     // threshold), those land in one row per referrer type.
     const referrers = new Map();
     for (const r of list) {
-      if (r[2] !== 'app-downloads-detailed' || !/referrer/i.test(r[4])) continue;
+      if (r[2] !== 'app-downloads-detailed' || !/referrer/i.test(r[4]) || ![FIRST, AGAIN].includes(r[3])) continue;
       const key = `${r[4]}|${r[5]}`;
-      const t = referrers.get(key) || { source: r[4], info: r[5] || 'ohne Angabe', first: 0, all: 0 };
-      t.all += r[7]; if (r[3] === 'First-time download') t.first += r[7];
+      const t = referrers.get(key) || { source: r[4], info: r[5] || 'ohne Angabe', first: 0, again: 0 };
+      if (r[3] === FIRST) t.first += r[7]; else t.again += r[7];
       referrers.set(key, t);
     }
     const evNames = [...new Set([...campaigns.values()].flatMap((c) => Object.keys(c.ev)))].sort();
@@ -912,14 +915,14 @@
       useRows.length ? useRows : h('tr', {}, h('td', { colspan: 8 }, 'Keine Analytics-Daten im Zeitraum.')))));
     parts.push(h('div', { class: 'table-wrap' }, table(`Produktseite, ${p.label}`, ['Ereignis', 'Anzahl'],
       events.length ? events.map(([k, n]) => h('tr', {}, h('th', { scope: 'row' }, de(k)), h('td', {}, NF.format(n)))) : h('tr', {}, h('td', { colspan: 2 }, 'Keine Daten im Zeitraum.')))));
-    parts.push(h('div', { class: 'table-wrap' }, table(`Downloads nach Herkunft, ${p.label}`, ['Herkunft', 'Downloads'],
+    parts.push(h('div', { class: 'table-wrap' }, table(`Erst-Downloads nach Herkunft, ${p.label}`, ['Herkunft', 'Erst-Downloads'],
       source.length ? source.map(([k, n]) => h('tr', {}, h('th', { scope: 'row' }, de(k)), h('td', {}, NF.format(n)))) : h('tr', {}, h('td', { colspan: 2 }, 'Keine Daten im Zeitraum.')))));
-    const ref = [...referrers.values()].sort((a, b) => b.all - a.all);
-    parts.push(h('div', { class: 'table-wrap' }, table(`Verweise von Webseiten und Apps, ${p.label}`, ['Quelle', 'Art', 'Erst-Downloads', 'Downloads gesamt'],
-      ref.length ? ref.map((t) => h('tr', {}, h('th', { scope: 'row' }, t.info), h('td', {}, de(t.source)), h('td', {}, NF.format(t.first)), h('td', {}, NF.format(t.all))))
+    const ref = [...referrers.values()].sort((a, b) => b.first - a.first || b.again - a.again);
+    parts.push(h('div', { class: 'table-wrap' }, table(`Verweise von Webseiten und Apps, ${p.label}`, ['Quelle', 'Art', 'Erst-Downloads', 'Erneute Downloads'],
+      ref.length ? ref.map((t) => h('tr', {}, h('th', { scope: 'row' }, t.info), h('td', {}, de(t.source)), h('td', {}, NF.format(t.first)), h('td', {}, NF.format(t.again))))
         : h('tr', {}, h('td', { colspan: 4 }, 'Keine Verweise im Zeitraum.')))));
     const camp = [...campaigns.entries()].sort((a, b) => b[1].dl - a[1].dl);
-    parts.push(h('div', { class: 'table-wrap' }, table(`Kampagnen, ${p.label}`, ['Kampagne', 'Downloads', ...evNames.map(de)],
+    parts.push(h('div', { class: 'table-wrap' }, table(`Kampagnen, ${p.label}`, ['Kampagne', 'Erst-Downloads', ...evNames.map(de)],
       camp.length ? camp.map(([k, c]) => h('tr', {}, h('th', { scope: 'row' }, k), h('td', {}, NF.format(c.dl)), evNames.map((e) => h('td', {}, NF.format(c.ev[e] || 0)))))
         : h('tr', {}, h('td', { colspan: 2 + evNames.length }, 'Keine Kampagnen im Zeitraum. Apple zählt hier nur Aufrufe über App-Store-Links mit Kampagnen-Parameter (ct=), keine Apple-Ads-Kampagnen.')))));
     box.replaceChildren(...parts);
