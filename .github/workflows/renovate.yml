@@ -74,7 +74,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Renovate
-        uses: renovatebot/github-action@v48.0.1
+        uses: renovatebot/github-action@v48.0.2
         with:
           # Fine-grained PAT scoped to the repos below, stored as the repo secret
           # RENOVATE_TOKEN. Required permissions: Contents RW, Pull requests
