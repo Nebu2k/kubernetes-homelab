@@ -357,7 +357,7 @@ or an expired key, the controller logs say which.
 | FR24 | latest-build-875 |
 | Gatus | v5.38.0 |
 | Home Assistant | 2026.12.2 |
-| Homepage | v2.9.1 |
+| Homepage | v2.10.0 |
 | kube-prometheus-stack | 94.5.0 |
 | Longhorn | 1.13.0 |
 | Mealie | v3.32.0 |
