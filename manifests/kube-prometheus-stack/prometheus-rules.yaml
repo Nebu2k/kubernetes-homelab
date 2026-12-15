@@ -770,7 +770,21 @@ spec:
             severity: warning
           annotations:
             summary: "unpoller liefert keine Metriken mehr"
-            description: "unpoller_prometheus_cache_age_seconds fehlt seit >15m. Die beiden anderen unpoller-Alerts sind damit blind. Deployment monitoring/unifi-poller pruefen."
+            description: "unpoller_prometheus_cache_age_seconds fehlt seit >15m. Die übrigen unpoller-Alerts sind damit blind. Deployment monitoring/unifi-poller pruefen."
+
+        # The controller keeps exporting an offline device with its last values,
+        # so a frozen uptime is the only offline signal. The cache guard leaves a
+        # controller outage to UnpollerCacheStale instead of one alert per device.
+        - alert: UnifiDeviceOffline
+          expr: |
+            changes(unpoller_device_uptime_seconds[10m]) == 0
+            and on () (max(unpoller_prometheus_cache_age_seconds) < 300)
+          for: 5m
+          labels:
+            severity: warning
+          annotations:
+            summary: "UniFi-Gerät {{ $labels.name }} ist offline"
+            description: "{{ $labels.name }} meldet sich seit über 15 min nicht mehr beim Controller. Ein Mesh-Gerät (U6 Extender am U6 Pro) bleibt nach einem Neustart seines Eltern-APs gern hängen: Strom kurz trennen."
 
     # SealedSecrets, ServiceMonitor in apps/sealed-secrets.yaml. Exactly one
     # signal matters: a SealedSecret that can no longer be decrypted, which
