@@ -7,7 +7,7 @@ namespace: moviesheet
 # Host, TMDB token, the notification webhook and network policies are ours
 # and stay here.
 resources:
-  - https://github.com/Nebu2k/moviesheet?ref=v1.2.0
+  - https://github.com/Nebu2k/moviesheet?ref=v1.2.1
   - tmdb-token-sealed.yaml
   - notify-webhook-sealed.yaml
   - ingress.yaml
