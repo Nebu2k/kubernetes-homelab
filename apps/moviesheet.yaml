@@ -22,6 +22,10 @@ spec:
       selfHeal: true
     syncOptions:
       - CreateNamespace=true
+      # The code arrives as one ConfigMap; client-side apply copies it into
+      # the last-applied annotation, and from v1.2.4 that is over the 256 KiB
+      # limit for annotations (sync failed, the pod waited for the ConfigMap).
+      - ServerSideApply=true
     retry:
       limit: 5
       backoff:
