@@ -370,7 +370,7 @@ or an expired key, the controller logs say which.
 | Reloader | 2.2.21 |
 | RIPE Atlas | 5130 |
 | Sealed Secrets | 2.22.0 |
-| Syslog | 4.13.0 |
+| Syslog | 4.13.1 |
 | TeslaMate | 4.5.0 |
 | Traefik | 43.2.0 |
 | UniFi Poller | v5.12.0 |
