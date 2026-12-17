@@ -31,7 +31,7 @@ spec:
           type: RuntimeDefault
       containers:
         - name: syslog-ng
-          image: balabit/syslog-ng:4.13.0
+          image: balabit/syslog-ng:4.13.1
           # Bypasses the image's entrypoint, which expects root; every path
           # syslog-ng writes besides the logs goes to /tmp.
           command: ["/usr/sbin/syslog-ng"]
