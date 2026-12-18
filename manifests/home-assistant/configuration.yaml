@@ -65,7 +65,6 @@ prometheus:
 # area cards navigate to it literally, so it has to match the paths in
 # dashboard-homelab.yaml.
 lovelace:
-  mode: storage
   dashboards:
     homelab-cockpit:
       mode: yaml
