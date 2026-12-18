@@ -35,6 +35,14 @@ defaultSettings:
   # allows only one minor step at a time the next upgrade is no longer covered.
   # Live upgrade only applies to healthy volumes without an iSCSI frontend.
   concurrentAutomaticEngineUpgradePerNodeLimit: "1"
+  # CPU request per instance manager, in percent of node CPU. After every
+  # upgrade the old and the new set run side by side until each volume has been
+  # detached once, and both sets together must fit the KubeCPUOvercommit budget.
+  # Longhorn only applies a change to instance manager pods without running
+  # instances, so in practice after the next node reboot or upgrade.
+  guaranteedInstanceManagerCPU:
+    v1: "6"
+    v2: "12"
   concurrentVolumeBackupRestorePerNodeLimit: "2"
   # Do not block on replica availability when a node is drained.
   # "allow-if-replica-is-stopped" only handles replicas, not engines of attached
