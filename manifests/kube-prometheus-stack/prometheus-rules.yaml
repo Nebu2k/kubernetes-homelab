@@ -1454,6 +1454,27 @@ spec:
             summary: "Ecoflow am Rack liefert seit >30m keine Werte"
             description: "sensor.delta_3_total_out_power ist in Home Assistant unavailable oder fehlt im Export. Zuerst pruefen, ob ecoflow_cloud ueberhaupt geladen hat: kubectl -n home-assistant logs deploy/home-assistant -c home-assistant | grep -i ecoflow. 'Setup failed' mit einem Requirements-Konflikt heisst, das HA-Update hat die Integration abgehaengt, dann hilft ein Update ueber den Marketplace."
 
+        # Die kWh-Zaehler der Delta 3 speisen das Energy-Dashboard und
+        # koennen allein ausfallen, waehrend die Leistung weiterlaeuft. Nur
+        # dieser Fall: faellt die ganze Integration aus, meldet sich schon
+        # EcoflowRackUnavailable. solar_in_energy bleibt ohne Sonne legitim
+        # unknown und ist deshalb nicht dabei.
+        - alert: EcoflowEnergyUnavailable
+          expr: |
+            (
+              max by (entity) (hass_entity_available{job="home-assistant", entity=~"sensor.delta_3_total_(in|out)_energy"}) == 0
+                or absent(hass_entity_available{job="home-assistant", entity="sensor.delta_3_total_in_energy"})
+                or absent(hass_entity_available{job="home-assistant", entity="sensor.delta_3_total_out_energy"})
+            )
+              and on() max(hass_entity_available{job="home-assistant", entity="sensor.delta_3_total_out_power"}) == 1
+              and on() up{job="home-assistant"} == 1
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "Ecoflow-Energiezaehler {{ $labels.entity }} seit >1h ohne Wert"
+            description: "Die Leistung der Delta 3 kommt an, der kWh-Zaehler {{ $labels.entity }} aber nicht, also fehlt die Delta 3 im Energy-Dashboard. Im HA-Log nach 'Error while setting up ecoflow_cloud platform for sensor' suchen: meist hat ein HA-Update die Signatur von IntegrationSensor geaendert, dann hilft ein Update von ecoflow_cloud ueber den Marketplace."
+
         # Klingeln und Entriegeln kommen beim Ring Intercom ausschliesslich
         # per Firebase-Push. Reisst der Kanal ab, bleibt die Integration
         # aeusserlich gesund: Batterie und letzte Aktivitaet stammen aus dem
