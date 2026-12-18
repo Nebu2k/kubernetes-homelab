@@ -1452,7 +1452,7 @@ spec:
             severity: warning
           annotations:
             summary: "Ecoflow am Rack liefert seit >30m keine Werte"
-            description: "sensor.delta_3_total_out_power ist in Home Assistant unavailable oder fehlt im Export. Zuerst pruefen, ob ecoflow_cloud ueberhaupt geladen hat: kubectl -n home-assistant logs deploy/home-assistant -c home-assistant | grep -i ecoflow. 'Setup failed' mit einem Requirements-Konflikt heisst, das HA-Update hat die Integration abgehaengt, dann hilft ein Update ueber HACS."
+            description: "sensor.delta_3_total_out_power ist in Home Assistant unavailable oder fehlt im Export. Zuerst pruefen, ob ecoflow_cloud ueberhaupt geladen hat: kubectl -n home-assistant logs deploy/home-assistant -c home-assistant | grep -i ecoflow. 'Setup failed' mit einem Requirements-Konflikt heisst, das HA-Update hat die Integration abgehaengt, dann hilft ein Update ueber den Marketplace."
 
         # Klingeln und Entriegeln kommen beim Ring Intercom ausschliesslich
         # per Firebase-Push. Reisst der Kanal ab, bleibt die Integration
