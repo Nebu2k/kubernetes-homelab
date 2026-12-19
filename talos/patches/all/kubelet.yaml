@@ -9,7 +9,9 @@
 #
 # Image GC: with the defaults (85/80) Renovate's churn fills the shared
 # EPHEMERAL partition with stale images, which Longhorn then counts against
-# its scheduling headroom. maxAge drops unused images regardless of usage.
+# its scheduling headroom. On prodesk LonghornNodeSchedulingBudgetLow fires at
+# 66.5 % usage, so GC must start below that. maxAge counts from kubelet start
+# and almost never fires, because tuppr restarts the kubelet about weekly.
 #
 # Longhorn needs /var/lib/longhorn in the kubelet mount namespace or the
 # manager does not see the replicas. The required system extensions
@@ -26,8 +28,8 @@ machine:
         - 192.168.2.0/24
         - fd2e:9a71:c3b5::/64
     extraConfig:
-      imageGCHighThresholdPercent: 70
-      imageGCLowThresholdPercent: 55
+      imageGCHighThresholdPercent: 60
+      imageGCLowThresholdPercent: 50
       imageMaximumGCAge: 336h
     extraMounts:
       - destination: /var/lib/longhorn
