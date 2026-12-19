@@ -163,6 +163,11 @@ blocking:
         iadcontent.apple.com
         api.searchads.apple.com
         searchads.apple.com
+      # Paramount+ asks its own FreeWheel network (7f077) for the ad break
+      # before every title. Blocked, the player buffers forever. Only this
+      # host, every other FreeWheel network stays blocked.
+      - |
+        7f077.v.fwmrm.net
   clientGroupsBlock:
     default:
       - ads
