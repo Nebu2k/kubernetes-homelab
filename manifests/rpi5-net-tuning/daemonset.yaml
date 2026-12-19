@@ -62,7 +62,7 @@ spec:
       terminationGracePeriodSeconds: 5
       containers:
         - name: tune
-          image: alpine:3.25.0
+          image: alpine:3.25.1
           command:
             - /bin/sh
             - -c
