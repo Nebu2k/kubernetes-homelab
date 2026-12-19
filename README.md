@@ -353,7 +353,7 @@ or an expired key, the controller logs say which.
 | Blocky | v0.38.0 |
 | Cert Manager | v1.21.3 |
 | csi-driver-smb | 1.20.4 |
-| FR24 | latest-build-875 |
+| FR24 | latest-build-877 |
 | Gatus | v5.38.0 |
 | Home Assistant | 2026.12.2 |
 | Homepage | v2.10.0 |
