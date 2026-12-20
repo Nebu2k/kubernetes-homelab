@@ -351,7 +351,7 @@ or an expired key, the controller logs say which.
 |-----------|---------|
 | ArgoCD | 10.20.12 |
 | Blocky | v0.38.0 |
-| Cert Manager | v1.21.3 |
+| Cert Manager | v1.22.0 |
 | csi-driver-smb | 1.20.4 |
 | FR24 | latest-build-878 |
 | Gatus | v5.38.0 |
