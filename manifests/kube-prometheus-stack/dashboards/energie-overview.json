@@ -1,7 +1,7 @@
 {
   "title": "Energie",
   "uid": "homelab-energie",
-  "description": "Strom im Haus aus den hass_*-Sensoren: die beiden eigenen Balkonkraftwerke, Tibber Pulse an beiden Zaehlern, Ecoflow am Rack und die Wallbox. Die Anlage im Gartenhaus gehoert Mama und steht deshalb unten in einer eigenen Zeile, nie in einer Summe. Alle Queries filtern auf entity und nie auf friendly_name: ein Sprachwechsel in HA hat pro Sensor eine zweite, veraltete friendly_name-Serie hinterlassen, die max by (entity) hier heraushaelt.",
+  "description": "Strom im Haus aus den hass_*-Sensoren: die beiden eigenen Balkonkraftwerke, Tibber Pulse an beiden Zaehlern, Ecoflow am Rack und die Wallbox. Die Anlage im Gartenhaus gehoert zu einem anderen Haushalt und steht deshalb unten in einer eigenen Zeile, nie in einer Summe. Alle Queries filtern auf entity und nie auf friendly_name: ein Sprachwechsel in HA hat pro Sensor eine zweite, veraltete friendly_name-Serie hinterlassen, die max by (entity) hier heraushaelt.",
   "tags": [
     "homelab",
     "energie",
@@ -613,7 +613,7 @@
     {
       "id": 17,
       "type": "row",
-      "title": "Gartenhaus (Mamas Anlage, nicht in der Bilanz oben)",
+      "title": "Gartenhaus (anderer Haushalt, nicht in der Bilanz oben)",
       "gridPos": { "h": 1, "w": 24, "x": 0, "y": 31 },
       "collapsed": false,
       "panels": []
@@ -622,7 +622,7 @@
       "id": 18,
       "type": "stat",
       "title": "Leistung jetzt",
-      "description": "Der dritte Wechselrichter an derselben DTU 192.168.2.34. Er steht bei Mama, sein Ertrag gehoert nicht in die Bilanz dieser Wohnung und taucht deshalb in keiner Summe oben auf.",
+      "description": "Der dritte Wechselrichter an derselben DTU 192.168.2.34. Er gehoert zu einem anderen Haushalt, sein Ertrag gehoert nicht in die Bilanz dieser Wohnung und taucht deshalb in keiner Summe oben auf.",
       "datasource": { "type": "prometheus", "uid": "prometheus" },
       "gridPos": { "h": 6, "w": 4, "x": 0, "y": 32 },
       "targets": [

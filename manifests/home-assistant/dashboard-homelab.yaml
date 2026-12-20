@@ -361,8 +361,8 @@ views:
           - type: markdown
             content: >-
               Die dritte Anlage am selben DTU (*Inverter Gartenhaus*,
-              Entities auf `_2`) steht bei Mama und gehört nicht in diese
-              Bilanz. Sie ist hier und in den Energy-Prefs bewusst nicht
+              Entities auf `_2`) gehört zu einem anderen Haushalt und nicht in
+              diese Bilanz. Sie ist hier und in den Energy-Prefs bewusst nicht
               enthalten.
 
       - type: grid
@@ -609,7 +609,7 @@ views:
       area: kuche
 
   # Area id and name differ here, the area was renamed after it was created.
-  - title: Sonjas Zimmer
+  - title: Gästezimmer
     path: gastezimmer
     subview: true
     strategy:
