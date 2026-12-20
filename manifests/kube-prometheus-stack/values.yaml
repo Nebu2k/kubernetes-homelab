@@ -46,12 +46,7 @@ defaultRules:
     # showing an empty panel all along, with or without this switch.
     k8sContainerMemorySwap: false
 
-  # NodeSystemSaturation is rebuilt in prometheus-rules.yaml, once for every
-  # other host and once for the macmini: its CI runner boots iOS simulators,
-  # which drives load1 far past the upstream threshold of 2 per core on every
-  # build. Switching the alert off per host is not possible any other way.
   disabled:
-    NodeSystemSaturation: true
     # Rebuilt in prometheus-rules.yaml without the daily check jobs.
     KubeJobFailed: true
 
