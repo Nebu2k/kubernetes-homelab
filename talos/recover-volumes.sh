@@ -11,11 +11,11 @@
 # labels, so the recurring job groups carry over. Longhorn deletes PV and PVC
 # along with a volume, hence both are saved first and created again afterwards.
 #
-# Touches faulted and detached volumes only. A healthy one is refused, which
-# makes a run against the wrong cluster harmless. Pods that use the volume have
-# to be gone (workloads.sh down), a StatefulSet would otherwise answer the
-# missing PVC with an empty new one. One restore at a time: two parallel ones
-# make a CIFS mount fail and leave a volume faulted.
+# Touches faulted volumes only. A healthy one is refused, which makes a run
+# against the wrong cluster harmless. Pods that use the volume have to be gone
+# (workloads.sh down), a StatefulSet would otherwise answer the missing PVC with
+# an empty new one. One restore at a time: two parallel ones make a CIFS mount
+# fail and leave a volume faulted.
 #
 # REPLICAS=1 for a cluster that has a single node.
 
@@ -34,13 +34,32 @@ wait_for() { # wait_for <seconds> <command...>
   done
 }
 
+# The etcd snapshot is older than the last backups and does not know them yet.
+request_sync() {
+  synced_after=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+  lh patch backuptargets.longhorn.io default --type=merge \
+    -p '{"spec":{"syncRequestedAt":"'"$synced_after"'"}}' >/dev/null
+}
+# shellcheck disable=SC2329 # called through wait_for
+target_synced() {
+  lh get backuptargets.longhorn.io default -o json |
+    jq -e --arg t "$synced_after" '.status.available and .status.lastSyncedAt >= $t' >/dev/null
+}
+# shellcheck disable=SC2329
+volume_synced() {
+  lh get backupvolumes.longhorn.io -o json | jq -e --arg v "$1" --arg t "$synced_after" \
+    'any(.items[]; .spec.volumeName == $v and .status.lastSyncedAt >= $t)' >/dev/null
+}
+
 latest_backup() {
   lh get backupvolumes.longhorn.io -o json | jq -r --arg v "$1" \
     '.items[] | select(.spec.volumeName == $v) | .status.lastBackupName // empty'
 }
 backup_url() { lh get backups.longhorn.io "$1" -o jsonpath='{.status.url}' 2>/dev/null; }
-# shellcheck disable=SC2329 # both are called through wait_for
+# shellcheck disable=SC2329 # these are called through wait_for
 has_url() { [ -n "$(backup_url "$1")" ]; }
+# shellcheck disable=SC2329
+detached() { [ "$(lh get volumes.longhorn.io "$1" -o jsonpath='{.status.state}')" = detached ]; }
 # shellcheck disable=SC2329
 restored() {
   [ "$(lh get volumes.longhorn.io "$1" \
@@ -50,7 +69,9 @@ restored() {
 # shellcheck disable=SC2329
 gone() { [ -z "$(kubectl get "$@" --ignore-not-found -o name)" ]; }
 
-# Without the uid of the old claim, or the new one would never bind.
+# Without the uid of the old claim, or the new one would never bind. The PVC also
+# without volumeName: the claimRef of the PV binds the two, and with the field set
+# at creation every later ArgoCD sync fails on an immutable spec.
 clean() {
   jq 'del(.status, .metadata.uid, .metadata.resourceVersion, .metadata.creationTimestamp,
       .metadata.deletionTimestamp, .metadata.deletionGracePeriodSeconds, .metadata.finalizers,
@@ -58,14 +79,23 @@ clean() {
       .metadata.annotations["pv.kubernetes.io/bind-completed"],
       .metadata.annotations["pv.kubernetes.io/bound-by-controller"],
       .spec.claimRef.uid, .spec.claimRef.resourceVersion)
-    | if .kind == "PersistentVolumeClaim" then del(.spec.claimRef) else . end'
+    | if .kind == "PersistentVolumeClaim" then del(.spec.claimRef, .spec.volumeName) else . end'
 }
 
 recover() {
-  local volume=$1 start=$SECONDS old backup url pv="" ns="" pvc="" users
+  local volume=$1 start=$SECONDS old backup url pv="" ns="" pvc="" users created
+  if [ "$(lh get volumes.longhorn.io "$volume" -o jsonpath='{.status.robustness}')" != faulted ]; then
+    echo "$volume: not faulted, left alone" >&2
+    return 1
+  fi
+  # Takes minutes after an etcd restore, Longhorn first gives up on the lost nodes.
+  if ! wait_for 600 detached "$volume"; then
+    echo "$volume: still attached, left alone" >&2
+    return 1
+  fi
   old=$(lh get volumes.longhorn.io "$volume" -o json)
-  if [ "$(jq -r '.status.state + "/" + .status.robustness' <<<"$old")" != detached/faulted ]; then
-    echo "$volume: not detached and faulted, left alone" >&2
+  if ! wait_for 60 volume_synced "$volume"; then
+    echo "$volume: no backup on the target, left alone" >&2
     return 1
   fi
   backup=$(latest_backup "$volume")
@@ -74,6 +104,7 @@ recover() {
     return 1
   fi
   url=$(backup_url "$backup")
+  created=$(lh get backups.longhorn.io "$backup" -o jsonpath='{.status.backupCreatedAt}')
 
   read -r pv ns pvc < <(kubectl get pv -o json | jq -r --arg v "$volume" '
     .items[] | select(.spec.csi.volumeHandle == $v)
@@ -122,7 +153,7 @@ recover() {
     kubectl create -f "$saved/$volume.pvc.json" >/dev/null
     kubectl -n "$ns" wait pvc "$pvc" --for=jsonpath='{.status.phase}'=Bound --timeout=60s >/dev/null
   fi
-  echo "$volume: restored from $backup in $((SECONDS - start))s${pvc:+, bound to $ns/$pvc}"
+  echo "$volume: restored the backup of $created in $((SECONDS - start))s${pvc:+, bound to $ns/$pvc}"
 }
 
 if [ "${1:-}" = --all ]; then
@@ -131,6 +162,9 @@ if [ "${1:-}" = --all ]; then
     jq -r '.items[] | select(.status.robustness == "faulted") | .metadata.name')
 fi
 [ $# -gt 0 ] || { echo "nothing to do" >&2; exit 1; }
+
+request_sync
+wait_for 120 target_synced || { echo "backup target not available" >&2; exit 1; }
 
 failed=0
 for volume in "$@"; do
