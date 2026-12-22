@@ -112,7 +112,7 @@ spec:
 
           containers:
             - name: upload
-              image: amazon/aws-cli:2.44.4
+              image: amazon/aws-cli:2.44.5
               command:
                 - /bin/sh
                 - -c
