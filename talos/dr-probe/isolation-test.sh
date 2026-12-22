@@ -7,7 +7,7 @@
 #   ssh pve bash -s < isolation-test.sh
 
 set -uo pipefail
-bridge=vmbr9 ns=dr-probe-test failed=0
+bridge=vmbr9 ns=dr-probe-test results=$(mktemp)
 
 cleanup() { ip netns del $ns 2>/dev/null; ip link del drtest0 2>/dev/null; }
 trap cleanup EXIT
@@ -22,18 +22,27 @@ ip -n $ns route add default via 10.99.0.1
 sleep 2
 
 in_ns() { ip netns exec $ns "$@"; }
-expect() { # expect <blocked|open> <label> <command...>
+expect() { # expect <blocked|open> <label> <command...>, all of them in parallel
   local want=$1 label=$2 got=blocked
   shift 2
-  "$@" >/dev/null 2>&1 && got=open
-  if [ "$got" = "$want" ]; then echo "ok    $label: $got"; else
-    echo "FAIL  $label: $got, expected $want"; failed=1
-  fi
+  {
+    "$@" >/dev/null 2>&1 && got=open
+    if [ "$got" = "$want" ]; then echo "ok    $label: $got"; else
+      echo "FAIL  $label: $got, expected $want"
+    fi >>"$results"
+  } &
 }
 tcp() { in_ns timeout 3 bash -c "exec 3<>/dev/tcp/$1/$2"; }
 # Any HTTP answer from the far side counts as reachable. A refusal by the proxy
 # makes curl fail before that.
 proxied() { in_ns curl -s -o /dev/null --max-time 15 -x http://10.99.0.1:3128 "$1"; }
+
+# The allowed hosts first: a proxy that is down blocks everything and would make
+# every "blocked" below meaningless.
+for url in https://ghcr.io https://registry.k8s.io https://github.com; do
+  expect open "proxy to ${url#https://}" proxied "$url"
+done
+expect open "share on the helper" tcp 10.99.0.1 445
 
 for target in "gateway 192.168.2.1 443" "NAS 192.168.2.6 445" "pve 192.168.2.8 8006" \
   "talos-cp-1 192.168.2.20 6443" "raspi5 192.168.2.22 50000" "prodesk 192.168.2.23 2379" \
@@ -53,13 +62,12 @@ for url in https://homelab-etcd-snapshots-elmstreet79.s3.eu-central-1.amazonaws.
   https://192.168.2.6 https://192.168.2.29:6443; do
   expect blocked "proxy to ${url#https://}" proxied "$url"
 done
-for url in https://ghcr.io https://registry.k8s.io https://github.com; do
-  expect open "proxy to ${url#https://}" proxied "$url"
-done
-expect open "share on the helper" tcp 10.99.0.1 445
 
-if [ $failed != 0 ]; then
+wait
+sort "$results"
+# The count catches a check that died without a verdict.
+if grep -q FAIL "$results" || [ "$(wc -l <"$results")" != 28 ]; then
   echo "NOT ISOLATED, stop here"
   exit 1
 fi
-echo "isolated"
+echo "isolated, $(wc -l <"$results") checks"
