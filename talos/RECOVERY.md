@@ -44,7 +44,7 @@ identical sums, and ArgoCD built Mealie from git with its SealedSecrets decrypte
 | AWS admin login | Identity Center portal | no etcd snapshot, so no sealing keys |
 | GitHub login | password manager | one of the three repos is private |
 | NAS with the share `longhorn_backup` | on the LAN | only the application dumps in S3 are left |
-| SSH key for pve | workstation | Terraform cannot build the VM, the Proxmox web UI can |
+| SSH key for pve | password manager | Terraform cannot build the VM, the Proxmox web UI can |
 
 Tools: `brew install talosctl kubernetes-cli sops age jq kustomize terraform awscli`
 
