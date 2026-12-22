@@ -26,9 +26,9 @@ Version, die eine Node faehrt. Der Contract bleibt auf v1.13, solange das
 (siderolabs/talos#14411): ueber genau diesen Mount sieht Longhorn seine
 Repliken. Talos liest das alte Format auf 1.14-Nodes unbefristet weiter.
 
-**Der private age-Key steht in `~/.config/sops/age/keys.txt` und nirgends
-sonst.** Ohne ihn ist `secrets.sops.yaml` unlesbar und das Cluster muss neu
-gebaut werden. Gehoert in den Passwortmanager, nicht nur auf den Mac.
+**Der private age-Key steht in `~/.config/sops/age/keys.txt` und im
+Passwortmanager, sonst nirgends.** Ohne ihn ist `secrets.sops.yaml` unlesbar und
+das Cluster muss neu gebaut werden. Zurueckholen: [RECOVERY.md](RECOVERY.md).
 
 ## Aufbau
 
