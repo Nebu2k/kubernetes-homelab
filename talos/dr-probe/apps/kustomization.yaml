@@ -1,0 +1,28 @@
+# The Applications the drill lets ArgoCD deploy, taken from the real ones in
+# apps/ so that chart and image versions are the current ones.
+#
+#   kustomize build --load-restrictor LoadRestrictionsNone talos/dr-probe/apps
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../../apps/sealed-secrets.yaml
+  - ../../../apps/mealie.yaml
+
+patches:
+  # The backup CronJob writes into the real bucket. The proxy blocks that as
+  # well, but the drill should not depend on a single lock.
+  - target:
+      kind: Application
+      name: mealie
+    patch: |-
+      - op: add
+        path: /spec/source/kustomize
+        value:
+          patches:
+            - target:
+                kind: CronJob
+              patch: |-
+                - op: add
+                  path: /spec/suspend
+                  value: true

@@ -1,0 +1,28 @@
+# First of two patches that turn homelab-talos-cp-1.yaml into the throwaway node
+# of a recovery drill, see ../RECOVERY.md. Removes everything that would let the
+# node pass as part of the real cluster. It carries the production CAs, so this
+# file is a safety device, not cosmetics.
+#
+# cluster.controlPlane.endpoint stays untouched: Talos derives the
+# ServiceAccount issuer from it, another value invalidates every restored token.
+machine:
+  # Holds only the two Blocky instances, neither is reachable from the bridge.
+  network:
+    $patch: delete
+cluster:
+  # The discovery service is public. Left on, the drill node and the real nodes
+  # find each other over the internet, past any network isolation.
+  discovery:
+    enabled: false
+---
+# Otherwise the node claims the VIP and answers for the real API server.
+apiVersion: v1alpha1
+kind: Layer2VIPConfig
+name: 192.168.2.29
+$patch: delete
+---
+# Replaced in 2-attach.yaml, the lists in this document would be appended to.
+apiVersion: v1alpha1
+kind: LinkConfig
+name: ethSel0
+$patch: delete

@@ -1,0 +1,55 @@
+# Second patch for the drill node: a name and addresses of its own, on the
+# isolated bridge from homelab-terraform/proxmox/dr-probe.tf.
+machine:
+  # The API is reached through the port forward on the helper, over loopback.
+  certSANs:
+    - 127.0.0.1
+    - 10.99.0.10
+  kubelet:
+    nodeIP:
+      validSubnets:
+        - 10.99.0.0/24
+        - fd99::/64
+    # Phase one: control plane only. Without a Node object nothing schedules, so
+    # quiesce.sh can put the restored state to sleep before a single pod of it
+    # starts. Removed by 3-register.yaml.
+    extraArgs:
+      register-node: "false"
+  network:
+    nameservers:
+      - 10.99.0.1
+  # No NTP on the isolated bridge, the RTC of the VM is right.
+  time:
+    disabled: true
+  # The only way out, and only to the hosts listed in the Terraform code. Applies
+  # to the image pulls; pods do not inherit it and have no internet at all.
+  env:
+    http_proxy: http://10.99.0.1:3128
+    https_proxy: http://10.99.0.1:3128
+    no_proxy: localhost,127.0.0.1,10.99.0.0/24,10.42.0.0/16,10.43.0.0/16,192.168.2.29,.svc,.cluster.local
+cluster:
+  apiServer:
+    certSANs:
+      - 10.99.0.10
+  etcd:
+    advertisedSubnets:
+      - 10.99.0.0/24
+---
+# Not talos-cp-1: the kubelet would start every pod that is bound to that name
+# in the restored state.
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: dr-probe
+---
+# The default routes lead nowhere, the helper does not forward. flannel refuses
+# to start without one per address family.
+apiVersion: v1alpha1
+kind: LinkConfig
+name: ethSel0
+addresses:
+  - address: 10.99.0.10/24
+  - address: fd99::10/64
+routes:
+  - gateway: 10.99.0.1
+  - gateway: fd99::1
