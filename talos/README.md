@@ -14,6 +14,9 @@ Wrapper dazwischen.
 | `patches/nodes/`        | je Node: Installer-Image samt Talos-Version, Disk, Netz, Zone |
 | `secrets.sops.yaml`     | Secrets-Bundle (Format von `talosctl gen secrets`), SOPS/age  |
 | `.sops.yaml`            | age-Recipient fuer die Verschluesselung                       |
+| `RECOVERY.md`           | Runbook: das ganze Cluster aus git und Backups neu aufbauen   |
+| `recovery/`, `*.sh`     | Patches und Skripte dazu                                      |
+| `dr-probe/`             | dasselbe als Uebung auf einer isolierten Wegwerf-VM           |
 | `clusterconfig/`        | generiert, gitignored, enthaelt die CAs im Klartext           |
 
 Config-Format und Talos-Version sind getrennt: `TALOS_CONTRACT` im Makefile
@@ -157,10 +160,10 @@ Installer-Plattform und Boot-Medium muessen zusammenpassen: die VM bootet vom
 Upgrade umstellen. prodesk und raspi5 sind von einer ISO beziehungsweise einem
 Disk-Image auf Blech installiert und brauchen `metal`.
 
-Die Schematic-ID steht bei der VM an zwei Stellen (`patches/nodes/talos-cp-1.yaml`
-und `homelab-terraform/proxmox/vm-talos.tf`) und muss zusammenpassen. Laufen sie
-auseinander, faellt die Node beim naechsten Upgrade auf ein Image ohne
-Extensions zurueck und Longhorn verliert seine Volumes.
+Schematic-ID und Talos-Version der VM stehen nur in
+`patches/nodes/talos-cp-1.yaml`, `homelab-terraform/proxmox/vm-talos.tf` liest sie
+von dort. Der Tag im Installer-Image muss die Extensions tragen: faellt die Node
+bei einem Upgrade auf ein Image ohne sie zurueck, verliert Longhorn seine Volumes.
 
 Eine Schematic-Aenderung ist ein Image-Wechsel, `apply-config` allein reicht
 nicht, es braucht beides nacheinander. EPHEMERAL samt etcd-Daten bleibt dabei
@@ -214,7 +217,8 @@ talosctl apply-config --insecure --nodes <dhcp-ip> \
 ```
 
 Beim Neubau des ganzen Clusters danach genau **einmal** etcd bootstrappen. Ein
-zweiter Aufruf zerlegt das Cluster, eine hinzukommende Node bekommt ihn nicht:
+zweiter Aufruf zerlegt das Cluster, eine hinzukommende Node bekommt ihn nicht.
+Sollen die alten Daten zurueck, gilt stattdessen [RECOVERY.md](RECOVERY.md):
 
 ```bash
 export TALOSCONFIG=./clusterconfig/talosconfig
@@ -249,6 +253,15 @@ merkt das Cluster nichts, ausser einem Aussetzer von rund einer halben Minute
 auf der Node, die gerade den VIP haelt.
 
 ## Ein Longhorn-Volume aus dem NAS-Backup herholen
+
+Ist das Volume `faulted`, macht `./recover-volumes.sh <volume>` alles Folgende
+selbst, unter demselben Namen und samt PV, PVC und Labels. Die Handgriffe hier
+sind fuer den anderen Fall: ein laufendes Volume auf einen aelteren Stand bringen
+oder unter neuem Namen daneben stellen.
+
+**Ein gebundenes PV vorher auf `Retain` setzen.** Longhorn loescht PV und PVC mit
+dem Volume, und bei `Delete` loescht der CSI-Provisioner danach noch einmal nach
+Namen. Ein gleichnamig zurueckgeholtes Volume ist dann wieder weg.
 
 **1. Frisches Backup erzwingen**, nicht auf den naechsten Lauf von
 `backup-daily` warten. Ein Snapshot-CR, danach ein Backup-CR darauf:

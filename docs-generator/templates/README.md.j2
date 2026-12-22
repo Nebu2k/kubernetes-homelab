@@ -61,6 +61,9 @@ that cost time (PodSecurity `baseline` rejects more than you expect, MetalLB
 needs `speaker.ignoreExcludeLB` on an all-control-plane cluster, only one volume
 restore at a time). It is not repeated here so the two cannot drift apart.
 
+If the cluster is lost and has to come back from its backups, the runbook with
+measured times is [`talos/RECOVERY.md`](talos/RECOVERY.md).
+
 ### Step 2: Install ArgoCD (**on your laptop, via Terraform**)
 
 ArgoCD cannot install itself, so the first install is a `helm_release` in its

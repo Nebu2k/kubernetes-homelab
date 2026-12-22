@@ -1,0 +1,21 @@
+# Patch for the first node of a real recovery, on top of its regular config from
+# clusterconfig/. See ../RECOVERY.md.
+machine:
+  kubelet:
+    # Control plane only. Without a Node object no pod of the restored state can
+    # start before forget-nodes.sh has run.
+    extraArgs:
+      register-node: "false"
+  network:
+    # The regular list holds the two Blocky instances. One of them runs in the
+    # cluster that is gone, the other one on pve.
+    nameservers:
+      - 1.1.1.1
+---
+# Never the old name of a wiped machine: Longhorn starts the replicas it
+# remembers for that name on an empty directory, and every volume comes up
+# healthy and blank.
+apiVersion: v1alpha1
+kind: HostnameConfig
+auto: "off"
+hostname: recovery

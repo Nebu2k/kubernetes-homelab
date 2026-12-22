@@ -1,0 +1,5 @@
+# After forget-nodes.sh: the kubelet may register its node.
+machine:
+  kubelet:
+    extraArgs:
+      register-node: "true"

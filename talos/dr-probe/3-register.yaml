@@ -1,5 +1,4 @@
-# Phase two, after quiesce.sh: the kubelet may register its node. The label is
-# what the Longhorn restore volumes select on.
+# Phase two, after quiesce.sh: the kubelet may register its node.
 machine:
   kubelet:
     extraArgs:

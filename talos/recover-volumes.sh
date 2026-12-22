@@ -17,6 +17,9 @@
 # an empty new one. One restore at a time: two parallel ones make a CIFS mount
 # fail and leave a volume faulted.
 #
+# A volume that is healthy although its node was wiped is blank, not saved: see
+# "The first node" in RECOVERY.md.
+#
 # REPLICAS=1 for a cluster that has a single node.
 
 set -euo pipefail
