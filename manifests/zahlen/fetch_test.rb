@@ -156,6 +156,81 @@ class FetchTest < Minitest::Test
     assert_equal ['Basic', 'refused', nil], [basic[:kind], basic[:report], basic[:from]]
   end
 
+  # An account list without Basic, whose reports Apple still serves: what
+  # happened on 16.12.2026.
+  def basic_unlisted(reports: true)
+    lambda do |m, host, path, req|
+      return [200, { result: { acls: [{ adAccount: { id: 1, name: 'Advanced' } }] } }] if path == '/v1/acls'
+      return [403, { error: { code: 'FORBIDDEN' } }] if path == '/v1/ad-accounts/2'
+      if reports && path == '/v1/reports/apps/campaigns/query' && req['X-AP-Context'].to_s.end_with?('=2')
+        day = JSON.parse(req.body).dig('timeRange', 'start')
+        meta = { id: 9, name: 'Basic 42', promotedObjectId: '42', displayStatus: 'RUNNING', deleted: false, countryOrRegion: 'US' }
+        return [200, { result: { rows: [{ metadata: meta, granularMetrics: [{ date: day, localSpend: { amount: '1', currency: 'EUR' }, impressions: 1, taps: 1 }] }] },
+                       pagination: { offset: 0, pageSize: 1, totalCount: 1 } }]
+      end
+
+      apple(m, host, path, req)
+    end
+  end
+
+  def basic_of(list) = list.find { |a| a[:id] == '2' }
+
+  def test_account_missing_from_apples_list_is_still_read
+    run_quietly { fetch_apple_ads }
+    $errors.clear
+    FakeNet.handler = basic_unlisted
+    out = run_quietly { fetch_apple_ads }
+    rows, campaigns, list, = aggregate_apple_ads(load_fx)
+    assert_equal ['Basic', 'Basic', 'ok', (TODAY - 1).iso8601], basic_of(list).values_at(:name, :kind, :report, :to)
+    assert(rows.any? { |r| r[2] == '9' }, 'the spend of the unlisted account must reach the page')
+    assert_equal '2', campaigns['9'][:account]
+    assert_includes out, 'fehlt in Apples Kontenliste'
+    assert_empty $errors
+  end
+
+  # By the time this was fixed, accounts.json had already forgotten the
+  # account; only its archive directory was left.
+  def test_account_is_recovered_from_its_archive_directory_alone
+    month = (TODAY << 1).strftime('%Y-%m')
+    dir = File.join(RAW, 'apple-ads', '2')
+    FileUtils.mkdir_p(dir)
+    File.write(File.join(dir, "#{month}.json"), JSON.generate({ from: "#{month}-01", to: "#{month}-10", rows: [] }))
+    FakeNet.handler = basic_unlisted
+    2.times { run_quietly { fetch_apple_ads } }
+    _rows, _campaigns, list, = aggregate_apple_ads(load_fx)
+    assert_equal ['Apple Ads Basic', 'Basic', 'ok', "#{month}-01", (TODAY - 1).iso8601],
+                 basic_of(list).values_at(:name, :kind, :report, :from, :to)
+    assert_empty $errors
+  end
+
+  def test_unlisted_account_without_reports_is_marked_but_does_not_fail_the_job
+    run_quietly { fetch_apple_ads }
+    $errors.clear
+    FakeNet.handler = basic_unlisted(reports: false)
+    run_quietly { fetch_apple_ads }
+    _rows, _campaigns, list, = aggregate_apple_ads(load_fx)
+    assert_equal 'refused', basic_of(list)[:report]
+    assert_empty $errors
+  end
+
+  def test_account_keeps_its_kind_when_the_detail_call_fails
+    run_quietly { fetch_apple_ads }
+    FakeNet.handler = ->(m, h, p, r) { p == '/v1/ad-accounts/1' ? [403, { error: { code: 'FORBIDDEN' } }] : apple(m, h, p, r) }
+    run_quietly { fetch_apple_ads }
+    _rows, _campaigns, list, = aggregate_apple_ads(load_fx)
+    assert_equal %w[Advanced ok], list.find { |a| a[:id] == '1' }.values_at(:kind, :report)
+  end
+
+  def test_month_cut_short_by_an_outage_is_read_again
+    path = File.join(@dir, 'month.json')
+    last = Date.new(2026, 11, 30)
+    refute ads_month_archived?(path, last)
+    File.write(path, JSON.generate({ from: '2026-11-01', to: '2026-11-15', rows: [] }))
+    refute ads_month_archived?(path, last)
+    File.write(path, JSON.generate({ from: '2026-11-01', to: '2026-11-30', rows: [] }))
+    assert ads_month_archived?(path, last)
+  end
+
   def test_rows_are_summed_per_day_app_campaign_country
     run_quietly { fetch_apple_ads }
     rows, campaigns, = aggregate_apple_ads(load_fx)

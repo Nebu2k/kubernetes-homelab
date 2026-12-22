@@ -12,8 +12,9 @@
 //     new downloads from ads times what a first download brought on average
 //     over the last 12 months of sales. Re-downloads earn nothing, which is
 //     why the new downloads count and not all installs (Basic bills both).
-//   - An account whose spend cannot be read, or whose data stopped coming,
-//     makes the check incomplete, and that is said too.
+//   - An account whose spend cannot be read, whose data stopped coming, or
+//     that is missing although it has campaigns, makes the check incomplete,
+//     and that is said too.
 (function (root) {
   const WINDOW = 30;
   const BASIS = 365;
@@ -51,6 +52,19 @@
     // `state` is Apple's switch from today's campaign query; without it (the
     // query failed) the last reported status has to do.
     const kinds = new Map(accounts.map((a) => [String(a.id), a.kind]));
+
+    // Campaigns of an account that is not in the list: its spend is no longer
+    // read. This happened to Basic from 16.12.2026 on, and nothing said so.
+    const orphans = new Map();
+    for (const c of Object.values(data.ads_campaigns || {})) {
+      const id = String(c.account);
+      if (kinds.has(id) || c.deleted) continue;
+      orphans.set(id, (orphans.get(id) || new Set()).add(appName(c.app)));
+    }
+    for (const [id, apps] of orphans) {
+      warn('missing', null, `Werbekonto ${id} (${[...apps].join(', ')}) fehlt im Abruf, seine Ausgaben werden nicht mehr geprüft.`);
+    }
+
     for (const c of Object.values(data.ads_campaigns || {})) {
       if (kinds.get(String(c.account)) !== 'Advanced' || c.deleted) continue;
       const on = c.state ? c.state !== 'PAUSED' : !['PAUSED', 'DELETED'].includes(c.status);

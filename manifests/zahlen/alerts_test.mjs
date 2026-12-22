@@ -91,3 +91,12 @@ test('an unreadable or stale account makes the check say it is incomplete', () =
   assert.deepEqual(r.warnings.map((w) => w.kind), ['unreadable', 'stale']);
   assert.match(r.warnings[1].text, /nur bis 28\.11\.2026/);
 });
+
+test('campaigns of an account that is missing from the list say so, once per account', () => {
+  // 16.12.2026: Basic dropped out of Apple's account list, and the page went on
+  // reporting "im Gewinn" from data that had stopped.
+  const campaigns = { ...basic(), 10: { name: 'Zweite - 42', app: '42', account: '2', status: 'LIMITED', deleted: false } };
+  const r = check(world({ accounts: [ADV], campaigns }));
+  assert.deepEqual(r.warnings.map((w) => w.kind), ['missing']);
+  assert.match(r.warnings[0].text, /^Werbekonto 2 \(YatzySheet\) fehlt im Abruf/);
+});

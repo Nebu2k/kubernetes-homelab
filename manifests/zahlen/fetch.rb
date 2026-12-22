@@ -467,26 +467,61 @@ def fetch_ads_month(account, from, to, path)
   :fetched
 end
 
-# Every ad account the API user sees, App Store ones read month by month from
-# the account's creation. A refused report (403) leaves the account marked
-# in accounts.json, so the page shows it as unreadable rather than as zero.
+# The ad accounts of earlier runs by id: what accounts.json kept, plus every
+# archive directory it does not name. Apple's account list alone is not enough.
+# On 16.12.2026 the Basic account dropped out of it (GET /v1/ad-accounts then
+# answers 403) while its reports went on being served, and the page lost the
+# account without a word. Kind and name are unknown for a bare directory; the
+# campaign query settles the kind, see fetch_apple_ads.
+def remembered_ads_accounts
+  dir = File.join(RAW, 'apple-ads')
+  file = File.join(dir, 'accounts.json')
+  known = File.exist?(file) ? JSON.parse(File.read(file), symbolize_names: true).to_h { |a| [a[:id], a] } : {}
+  Dir[File.join(dir, '*', '*.json')].sort.group_by { |f| File.basename(File.dirname(f)) }.each do |id, files|
+    known[id] ||= { id: id, name: nil, features: [], created: "#{File.basename(files.first, '.json')}-01" }
+  end
+  known
+end
+
+# A month counts as archived only if the file reaches its last day. A file cut
+# short by an outage would otherwise pass as finished a week later, and the
+# missing days would never be read.
+def ads_month_archived?(path, last)
+  File.exist?(path) && JSON.parse(File.read(path))['to'].to_s >= last.iso8601
+rescue JSON::ParserError
+  false
+end
+
+# Every ad account the API user sees or once saw, App Store ones read month by
+# month from the account's creation. A refused report (403) leaves the account
+# marked in accounts.json, so the page shows it as unreadable rather than as
+# zero.
 def fetch_apple_ads
   log('Apple Ads ...')
   code, acl = ads_request(:get, '/v1/acls')
   raise "Apple Ads /v1/acls: HTTP #{code} #{ads_detail(acl)}" unless code == 200
 
+  remembered = remembered_ads_accounts
   accounts = Array(acl.dig('result', 'acls')).map do |a|
     id = a.dig('adAccount', 'id').to_s
+    past = remembered.delete(id)
     code, d = ads_request(:get, "/v1/ad-accounts/#{id}", account: id)
-    error("Apple Ads Werbekonto #{id}: HTTP #{code} #{ads_detail(d)}") unless code == 200
+    unless code == 200
+      error("Apple Ads Werbekonto #{id}: HTTP #{code} #{ads_detail(d)}")
+      next past.merge(listed: true, report: nil) if past
+    end
     r = code == 200 ? d['result'] || {} : {}
     { id: id, name: a.dig('adAccount', 'name'), features: Array(r['productFeatures']), currency: r['currency'],
-      timezone: r['timezone'], created: r['creationTime'], status: r['systemStatus'], report: nil }
+      timezone: r['timezone'], created: r['creationTime'], status: r['systemStatus'], listed: true, report: nil }
   end
+  accounts.concat(remembered.values.map { |a| a.merge(listed: false, report: nil) })
 
   states = {}
   accounts.each do |acc|
-    next unless acc[:features].any? { |f| f.start_with?('APPSTORE_APP') }
+    log("  Werbekonto #{acc[:name] || acc[:id]} fehlt in Apples Kontenliste, Abruf trotzdem") unless acc[:listed]
+    # Only App Store accounts ever get an archive directory, so a remembered
+    # account without features is one as well.
+    next unless acc[:features].any? { |f| f.start_with?('APPSTORE_APP') } || (!acc[:listed] && acc[:features].empty?)
 
     created =(Date.iso8601(acc[:created].to_s[0, 10]) rescue Date.new(FIRST_YEAR, 1, 1))
     month = Date.new(created.year, created.month, 1)
@@ -495,7 +530,7 @@ def fetch_apple_ads
     while month <= yesterday
       last = [month.next_month - 1, yesterday].min
       path = File.join(RAW, 'apple-ads', acc[:id], "#{month.strftime('%Y-%m')}.json")
-      result = if File.exist?(path) && last < TODAY - ADS_REFRESH_DAYS
+      result = if last < TODAY - ADS_REFRESH_DAYS && ads_month_archived?(path, last)
                  :cached
                else
                  fetch_ads_month(acc[:id], month, last, path)
@@ -506,8 +541,16 @@ def fetch_apple_ads
       month = month.next_month
     end
     acc[:report] = counts[:refused].positive? ? 'refused' : 'ok'
-    error("Apple Ads #{acc[:name]}: Berichte verweigert (HTTP 403)") if counts[:refused].positive?
+    # An account Apple neither lists nor serves is gone for good; the page says
+    # so, but it must not fail the job every day from then on.
+    error("Apple Ads #{acc[:name]}: Berichte verweigert (HTTP 403)") if counts[:refused].positive? && acc[:listed]
     acc[:campaigns] = fetch_ads_campaign_states(acc[:id], states)
+    # Basic refuses the campaign query, Advanced answers it: enough to tell the
+    # two apart when nothing else is left of an account.
+    if acc[:features].empty? && %w[refused ok].include?(acc[:campaigns])
+      acc[:features] = [acc[:campaigns] == 'refused' ? 'APPSTORE_APP_AUTOMATED' : 'APPSTORE_APP_MANUAL']
+    end
+    acc[:name] ||= acc[:campaigns] == 'refused' ? 'Apple Ads Basic' : "Apple Ads #{acc[:id]}"
     log("  #{acc[:name]}: #{counts.map { |k, v| "#{k}=#{v}" }.join(' ')}, Kampagnen #{acc[:campaigns]}")
   end
   write_atomic(File.join(RAW, 'apple-ads', 'campaigns.json'), JSON.pretty_generate(states))
