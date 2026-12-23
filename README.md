@@ -375,7 +375,7 @@ or an expired key, the controller logs say which.
 | Syslog | 4.13.1 |
 | TeslaMate | 4.5.0 |
 | Traefik | 43.3.1 |
-| UniFi Poller | v5.13.5 |
+| UniFi Poller | v5.13.6 |
 | Zahlen | 1.31.7-alpine |
 | Talos Linux | v1.14.8 |
 | Kubernetes | v1.36.8 |
