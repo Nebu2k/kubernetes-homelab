@@ -353,7 +353,7 @@ or an expired key, the controller logs say which.
 | Component | Version |
 |-----------|---------|
 | ArgoCD | 10.20.12 |
-| Blocky | v0.38.0 |
+| Blocky | v0.39.0 |
 | Cert Manager | v1.22.0 |
 | csi-driver-smb | 1.20.4 |
 | FR24 | latest-build-878 |
