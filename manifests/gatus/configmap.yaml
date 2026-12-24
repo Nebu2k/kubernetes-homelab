@@ -58,7 +58,7 @@ data:
         interval: 60s
         conditions:
           - "[STATUS] == 200"
-          - "[BODY] == pat(*DevOps Engineer*)"
+          - "[BODY] == pat(*Sebastian Peters, Elm Street 79*)"
           - "[RESPONSE_TIME] < 2000"
 
       # Der Apex bleibt Traefiks Aufgabe und schickt intern auf www
