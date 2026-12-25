@@ -352,7 +352,7 @@ or an expired key, the controller logs say which.
 
 | Component | Version |
 |-----------|---------|
-| ArgoCD | 10.20.12 |
+| ArgoCD | 10.20.13 |
 | Blocky | v0.39.0 |
 | Cert Manager | v1.22.0 |
 | csi-driver-smb | 1.20.4 |
@@ -360,7 +360,7 @@ or an expired key, the controller logs say which.
 | Gatus | v5.38.0 |
 | Home Assistant | 2026.12.3 |
 | Homepage | v2.11.0 |
-| kube-prometheus-stack | 96.9.2 |
+| kube-prometheus-stack | 96.9.3 |
 | Longhorn | 1.13.1 |
 | Mealie | v3.33.0 |
 | MetalLB | 0.16.2 |
