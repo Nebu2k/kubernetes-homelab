@@ -377,7 +377,7 @@ or an expired key, the controller logs say which.
 | Traefik | 43.3.1 |
 | UniFi Poller | v5.14.0 |
 | Zahlen | 1.31.7-alpine |
-| Talos Linux | v1.14.8 |
+| Talos Linux | v1.14.9 |
 | Kubernetes | v1.36.8 |
 | ArgoCD | v3.5.0 (via Terraform) |
 
