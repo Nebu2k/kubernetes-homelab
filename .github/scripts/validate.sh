@@ -52,7 +52,7 @@ retry_out=""
 # are retried. A version that does not exist fails with "not found in ...
 # repository" instead and stays red on the first try, so the automerge gate
 # keeps its teeth.
-TRANSIENT='failed to fetch|cannot be reached|connection (reset|refused)|dial tcp|i/o timeout|context deadline exceeded|TLS handshake|unexpected EOF|no such host|server misbehaving|network is unreachable|Service Unavailable|Bad Gateway|Gateway Time|temporarily unavailable|too many requests'
+TRANSIENT='failed to fetch|failed downloading schema|cannot be reached|connection (reset|refused)|dial tcp|i/o timeout|context deadline exceeded|TLS handshake|unexpected EOF|no such host|server misbehaving|network is unreachable|Service Unavailable|Bad Gateway|Gateway Time|temporarily unavailable|too many requests'
 
 # Runs a command up to three times, output in $retry_out either way.
 retry() {
@@ -74,7 +74,11 @@ repo_update() { retry helm repo update >/dev/null; }
 # pass instead of rendering twice. It needs the rendered CHARTS: half the
 # cluster's images appear nowhere in the repo and come from the charts.
 RENDERED=$(mktemp)
-trap 'rm -f "$RENDERED"' EXIT
+
+# Shared by all kubeconform calls: without it each one downloads its schemas
+# again, enough requests for raw.githubusercontent.com to start refusing them.
+SCHEMA_CACHE=$(mktemp -d)
+trap 'rm -rf "$RENDERED" "$SCHEMA_CACHE"' EXIT
 
 # kustomize is installed in CI, locally the built-in kubectl kustomize will do.
 if command -v kustomize >/dev/null 2>&1; then
@@ -93,6 +97,7 @@ done
 conform() {
   printf '%s' "$1" | kubeconform \
     -strict \
+    -cache "$SCHEMA_CACHE" \
     -summary \
     -ignore-missing-schemas \
     -skip "$SKIP_KINDS" \
