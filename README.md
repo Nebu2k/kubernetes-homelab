@@ -373,7 +373,7 @@ or an expired key, the controller logs say which.
 | RIPE Atlas | 5130 |
 | Sealed Secrets | 2.22.0 |
 | Syslog | 4.13.1 |
-| TeslaMate | 4.5.0 |
+| TeslaMate | 4.6.0 |
 | Traefik | 43.3.1 |
 | UniFi Poller | v5.14.0 |
 | Zahlen | 1.31.7-alpine |
