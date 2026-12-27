@@ -10,8 +10,9 @@
 # dependency. Every entry in PRODUCTS has to be found there, so a changed
 # dashboard format fails loudly instead of checking nothing.
 #
-# The job exits 1 if a version is EOL within LEAD_DAYS; VersionEndOfLife in
-# prometheus-rules.yaml reports it, once per run.
+# Every version that is EOL within LEAD_DAYS goes to the Alertmanager as a to-do
+# (severity "todo", see the receiver in kube-prometheus-stack/values.yaml), once
+# per run. The job only fails if the check itself does.
 apiVersion: batch/v1
 kind: CronJob
 metadata:
@@ -52,7 +53,9 @@ spec:
                   OWNER = "Nebu2k"
                   REPOS = ["kubernetes-homelab", "homelab-terraform"]
                   LEAD_DAYS = 90
-                  today = datetime.datetime.now(datetime.timezone.utc).date()
+                  ALERTMANAGER = "http://kube-prometheus-stack-alertmanager:9093/api/v2/alerts"
+                  now = datetime.datetime.now(datetime.timezone.utc)
+                  today = now.date()
 
                   # Renovate depName -> endoflife.date product, version parts per cycle.
                   PRODUCTS = {
@@ -68,14 +71,14 @@ spec:
                       "hashicorp/terraform": ("terraform", 2),
                   }
 
-                  def get(url):
+                  def call(url, data=None):
                       request = urllib.request.Request(
-                          url, headers={"Accept": "application/json", "User-Agent": "version-eol"}
+                          url, data=data, headers={"Content-Type": "application/json", "User-Agent": "version-eol"}
                       )
                       for attempt in range(1, 4):
                           try:
                               with urllib.request.urlopen(request, timeout=30) as response:
-                                  return json.load(response)
+                                  return response.read()
                           except urllib.error.HTTPError as error:
                               if error.code < 500 or attempt == 3:
                                   sys.exit(f"{url} answered {error.code}")
@@ -87,7 +90,7 @@ spec:
                   releases = {}
                   def cycles(product):
                       if product not in releases:
-                          releases[product] = get(f"https://endoflife.date/api/v1/products/{product}")["result"]["releases"]
+                          releases[product] = json.loads(call(f"https://endoflife.date/api/v1/products/{product}"))["result"]["releases"]
                       return releases[product]
 
                   debian = {r["codename"].lower(): r["name"] for r in cycles("debian") if r.get("codename")}
@@ -95,7 +98,7 @@ spec:
                   # (product, cycle) -> dependencies using it
                   used, seen = {}, set()
                   for repo in REPOS:
-                      issues = get(f"https://api.github.com/repos/{OWNER}/{repo}/issues?state=open&creator={OWNER}&per_page=100")
+                      issues = json.loads(call(f"https://api.github.com/repos/{OWNER}/{repo}/issues?state=open&creator={OWNER}&per_page=100"))
                       dashboard = next((i for i in issues if i["title"] == "Dependency Dashboard"), None)
                       if dashboard is None:
                           sys.exit(f"{repo}: no Dependency Dashboard")
@@ -123,23 +126,33 @@ spec:
                       release = next((r for r in cycles(product) if r["name"] == cycle), None)
                       where = ", ".join(sorted(refs))
                       if release is None:
-                          findings.append(f"{product} {cycle} is not listed at endoflife.date ({where})")
+                          findings.append((product, f"{product} {cycle} fehlt bei endoflife.date ({where})"))
                           continue
                       eol = release.get("eolFrom")
                       days = (datetime.date.fromisoformat(eol) - today).days if eol else None
-                      when = f"EOL {eol}, in {days} days" if eol else "no EOL date yet"
-                      line = f"{product} {cycle}: {when} ({where})"
                       if release.get("isEol") or (days is not None and days <= LEAD_DAYS):
-                          findings.append(line)
+                          when = f"EOL am {eol}, in {days} Tagen" if days is not None and days > 0 else f"EOL seit {eol or 'unbekannt'}"
+                          findings.append((product, f"{product} {cycle} ersetzen, {when} ({where})"))
                       else:
-                          print(f"ok    {line}")
+                          print(f"ok    {product} {cycle}: {f'EOL {eol}, in {days} days' if eol else 'no EOL date yet'} ({where})")
 
                   if not findings:
                       print(f"Nothing reaches EOL within {LEAD_DAYS} days.")
                       sys.exit(0)
-                  for line in findings:
-                      print(f"EOL   {line}")
-                  sys.exit(f"{len(findings)} version(s) at or near EOL")
+                  # An hour, not the default 5m, so a Telegram outage does not
+                  # swallow the message.
+                  ends = (now + datetime.timedelta(hours=1)).isoformat()
+                  call(ALERTMANAGER, json.dumps([
+                      {
+                          "labels": {"alertname": "VersionEndOfLife", "severity": "todo", "version": text},
+                          "annotations": {"summary": text},
+                          "generatorURL": f"https://endoflife.date/{product}",
+                          "endsAt": ends,
+                      }
+                      for product, text in findings
+                  ]).encode())
+                  for product, text in findings:
+                      print(f"reported: {text}")
               resources:
                 requests:
                   cpu: 10m

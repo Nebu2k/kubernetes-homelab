@@ -276,12 +276,12 @@ alertmanager:
             alertname: MacosUpdatesPending
           receiver: 'alerts'
           repeat_interval: 24h
-        # Every run of their jobs is a new alert instance and notifies on its
-        # own. The long repeat only drops the 4h reminders in between.
-        - match_re:
-            alertname: 'RenovateManualUpdate|VersionEndOfLife'
-          receiver: 'alerts'
-          repeat_interval: 192h
+        # To-dos, not incidents. Jobs post them straight to the Alertmanager
+        # with an endsAt of one hour, so each one notifies exactly once
+        # (manifests/renovate-monitor/).
+        - match:
+            severity: todo
+          receiver: 'todo'
         - match:
             severity: critical
           receiver: 'alerts'
@@ -345,6 +345,29 @@ alertmanager:
             message: |-
               {{ .Status | toUpper }} {{ .GroupLabels.alertname }} ({{ .GroupLabels.severity }})
               {{ range .Alerts }}{{ .Annotations.summary }}{{ with .Labels.instance }}{{ if not (match "^10\\.4[23]\\." .) }} [{{ . }}]{{ end }}{{ end }}
+              {{ end }}
+
+      # Same two channels, worded as a to-do. No resolved message: the alert
+      # expires after an hour, which says nothing about the to-do being done.
+      - name: 'todo'
+        sns_configs:
+          - topic_arn: 'arn:aws:sns:eu-central-1:077448369105:homelab'
+            sigv4:
+              region: 'eu-central-1'
+            send_resolved: false
+            subject: 'Homelab To-do'
+            message: |
+              {{ range .Alerts }}Zu erledigen: {{ .Annotations.summary }}
+              {{ .GeneratorURL }}
+              {{ end }}
+        telegram_configs:
+          - bot_token_file: '/etc/alertmanager/secrets/alertmanager-notifications/telegram-bot-token'
+            chat_id: 6529131790
+            parse_mode: ''
+            send_resolved: false
+            message: |-
+              {{ range .Alerts }}📋 Zu erledigen: {{ .Annotations.summary }}
+              {{ .GeneratorURL }}
               {{ end }}
 
       # Ping URL of the healthchecks.io check. It alarms when nothing arrives,
