@@ -374,7 +374,7 @@ or an expired key, the controller logs say which.
 | Sealed Secrets | 2.22.0 |
 | Syslog | 4.13.1 |
 | TeslaMate | 4.6.0 |
-| Traefik | 43.3.1 |
+| Traefik | 43.4.0 |
 | UniFi Poller | v5.14.2 |
 | Zahlen | 1.31.7-alpine |
 | Talos Linux | v1.14.9 |
