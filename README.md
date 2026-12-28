@@ -358,7 +358,7 @@ or an expired key, the controller logs say which.
 | csi-driver-smb | 1.20.4 |
 | FR24 | latest-build-878 |
 | Gatus | v5.38.0 |
-| Home Assistant | 2026.12.3 |
+| Home Assistant | 2026.12.4 |
 | Homepage | v2.11.0 |
 | kube-prometheus-stack | 96.10.0 |
 | Longhorn | 1.13.1 |
