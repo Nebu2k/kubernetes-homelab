@@ -1315,6 +1315,34 @@ spec:
             summary: "Heizkoerper {{ $labels.friendly_name }} heizt, obwohl Tado ihn zu hat"
             description: "{{ $labels.friendly_name }} liegt seit ueber 6h mindestens {{ printf `%.1f` $value }} Grad ueber dem hoechsten Sollwert der letzten 24h, Tado meldet dort keine Heizleistung. Der Ventilstift ist ganz ausgefahren, das Ventil steht offen. Bisher drei Ursachen: Stift klemmt (gaengig machen), Batterie leer, Thermostat sitzt nach einem Stoss nicht mehr fest (wieder aufsetzen, es kalibriert dann neu). Im Wohn- und Schlafzimmer kann es auch die Klimaanlage im Heizbetrieb sein."
 
+        # Ein leerer Fensterkontakt meldet nichts mehr und steht fuer HA weiter
+        # auf "zu": die Heizung laeuft dann bei offenem Fenster durch.
+        - alert: WindowContactBatteryLow
+          expr: |
+            hass_sensor_battery_percent{job="home-assistant", entity=~"sensor\\.(fenster_.+|schlafzimmerfenster|wannenbadfenster|bthome_sensor_533a)_battery"} <= 20
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "{{ $labels.friendly_name }} fast leer ({{ $value }} %)"
+            description: "Batterie im Fensterkontakt tauschen. Ist sie leer, bleibt die Heizung in dem Raum bei offenem Fenster an und die Erinnerung bleibt aus."
+
+        # Nur die vier neueren Kontakte (SBDW-103C) funken von sich aus alle
+        # fuenf Minuten. Die drei aelteren melden sich nur bei Bewegung, dort
+        # ist Stille normal.
+        - alert: WindowContactSilent
+          expr: |
+            (
+              time() - hass_last_updated_time_seconds{job="home-assistant", entity=~"sensor\\.fenster_.+_packet_id"}
+            ) > 6 * 3600
+              and on() up{job="home-assistant"} == 1
+          for: 10m
+          labels:
+            severity: warning
+          annotations:
+            summary: "Fensterkontakt meldet sich seit >6h nicht mehr"
+            description: "{{ $labels.friendly_name }} steht seit {{ $value | humanizeDuration }}, normal ist ein Lebenszeichen alle fuenf Minuten. Batterie pruefen, danach den Shelly im selben Raum: er reicht die Bluetooth-Signale weiter. Solange nichts ankommt, gilt das Fenster als geschlossen."
+
         # Zwei getrennte Pulse an zwei Zaehlern, jeder mit eigener Verbindung,
         # deshalb je eine Regel statt einer gemeinsamen absent()-Abfrage wie
         # bei Tado. Die Leistungssensoren sind die Kanarienvoegel: sie haengen

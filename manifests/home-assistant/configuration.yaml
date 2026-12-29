@@ -33,6 +33,9 @@ firebase_messaging_patch:
 #
 # The eight tado zones and the outdoor temperature feed TadoValveStuckOpen.
 # Listed one by one, climate.* would also pull in the ACs and the car.
+#
+# The window contacts export their battery, the four newer ones also a packet
+# counter. It moves every five minutes, so silence there means a dead contact.
 prometheus:
   namespace: hass
   filter:
@@ -55,6 +58,11 @@ prometheus:
       - sensor.tado_ce_hub_api_verwendung
       - sensor.tado_ce_hub_api_grenze
       - sensor.ring_letztes_*
+      - sensor.fenster_*_battery
+      - sensor.fenster_*_packet_id
+      - sensor.schlafzimmerfenster_battery
+      - sensor.wannenbadfenster_battery
+      - sensor.bthome_sensor_533a_battery
 
 # The deliberate dashboard, in yaml so it lives in git like everything else.
 # The storage-mode dashboards (Home, Bereiche, Map, Roborock) are untouched
