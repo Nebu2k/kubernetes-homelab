@@ -5,7 +5,6 @@ resources:
   - dreambox-service.yaml
   - plex-service.yaml
   - proxmox-service.yaml
-  - tv-service.yaml
   - unifi-service.yaml
   - unifi-nas-service.yaml
   - external-ingressroutes.yaml
