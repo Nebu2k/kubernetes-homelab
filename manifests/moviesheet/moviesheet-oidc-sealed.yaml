@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: moviesheet-oidc
+  namespace: moviesheet
+spec:
+  encryptedData:
+    client-secret: AgAVfCz4Lk+uDFeSKs61T8ofn7kNrphwpD3dqXv9oj7dtvtlrLs9BpjIATuRuRwlfZ8t5rR8vh4gfYgIkyfxkxZGxUFRq5aSkz6Vdni0vVvp4432RRVBC1e7liGRWnuptCkGGMQ0cKHd2Ct1EPkjOT4ivTNFskHwtASrFT1M5wHnUKoshYdsnJ7fH5JT4+HOfqhi2SWqdyxnmdmxH0l1vkb8zmSomS1kqGn5oO/9A/zBhu3Ct7uMgLubT40pqmVam68LF+RiqmbyqMfePNm2sDjIsxb7UkX2Kcsnd8K/PZGE9AlUJP4RaO4BMAjYzCEIq8hEIMkYThs3ylAltPw06HUFxIZt3shxiVhF/FZkAPMUyANyD5Sxgb/6sImntnfGkiqPRVtqYiZSd7wNoQr3B6cN1ZVF5bjMZXwf7+YVQFkTN0gR4b0PIp3YMM1QkJGsfOcL+mB7zRwwnauYn5sF6gn3INufQQ1On1BHVS8EhBugiyJJG47DsnzQLVUTVO4xuwugHaNhaWvFy0wQuRv2G8PNsF3UC/vZZKJ5Q7wLwlcEj/FW1dcKpQpkqtuu5vFxw/GuSRI1Zj3V46X7R4SyjiTZ1xl1UCtYrE2tLbMS8z60CfVOWyjvJZn+DPByb58nHY9Alt1KkvuUzSoJb2fXUCFYR8aZHvzs3XvJzyAte7t7LsRjJboU//IT++Rf16Ux5x6+xJU2YX1FXt7GUHbUDBBLuYUBoICq1WGPNlXOCf6jzj6uT+CRNsIVatT35sJaayONoUlh+oPMCHXFc2ncn+Zq
+  template:
+    metadata:
+      name: moviesheet-oidc
+      namespace: moviesheet
+    type: Opaque

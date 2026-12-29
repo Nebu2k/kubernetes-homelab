@@ -10,6 +10,7 @@ resources:
   - https://github.com/Nebu2k/moviesheet?ref=v1.3.0
   - tmdb-token-sealed.yaml
   - notify-webhook-sealed.yaml
+  - moviesheet-oidc-sealed.yaml
   - ingress.yaml
   - networkpolicy.yaml
 

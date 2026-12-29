@@ -127,6 +127,14 @@ identity_providers:
         rules:
           - subject: 'group:admins'
             policy: two_factor
+      # Apps the whole household uses, not only the admins.
+      family:
+        default_policy: deny
+        rules:
+          - subject: 'group:admins'
+            policy: two_factor
+          - subject: 'group:family'
+            policy: two_factor
     # For apps that only read the ID token and never ask userinfo.
     claims_policies:
       id_token:
@@ -166,7 +174,7 @@ identity_providers:
       - client_id: mealie
         client_name: Mealie
         client_secret: '$pbkdf2-sha512$310000$Zhdj8iIgav6KuP4MmwvSVw$GNNW2ndyqVNj/gzqxnJCH9NDpxiBww3HAS3TvVcK1ilNzrv9D1DnW/Kf5yrzXWYlQuKzKgMdBepDQ3tTKGJwyg'
-        authorization_policy: admins
+        authorization_policy: family
         pre_configured_consent_duration: 1y
         require_pkce: true
         pkce_challenge_method: S256
@@ -177,13 +185,23 @@ identity_providers:
       - client_id: paperless
         client_name: paperless-ngx
         client_secret: '$pbkdf2-sha512$310000$iOpPfbU2xqJpnqLXBQrchw$Ka8ifYmfCJMIqscYHwaDw0a.kEh3i8YM9FV0jQVig.lKMlW.RBsuXCYewWf8DkrZ.Pnc.jKG8yUr924Zx4ldtQ'
-        authorization_policy: admins
+        authorization_policy: family
         pre_configured_consent_duration: 1y
         require_pkce: true
         pkce_challenge_method: S256
         redirect_uris:
           - https://paperless.elmstreet79.de/accounts/oidc/authelia/login/callback/
         scopes: [openid, profile, email, groups]
+      - client_id: moviesheet
+        client_name: MovieSheet
+        client_secret: '$pbkdf2-sha512$310000$irfWXBZg5aEmYoFFwIOaMA$yhAxoKDYpZgVLc62cAjSZCXJ.aywrsFPbpiBlgL4vQVspJzJigoQf4T7Cw1nDYxtmpII/cTWL5FMf5wGfWNqrQ'
+        authorization_policy: family
+        pre_configured_consent_duration: 1y
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://filme.elmstreet79.de/auth/callback
+        scopes: [openid, profile, groups]
       # No secret to store: Proxmox does PKCE and gets by as a public client.
       - client_id: proxmox
         client_name: Proxmox
