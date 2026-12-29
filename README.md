@@ -166,7 +166,7 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **kube-prometheus-stack**: alertmanager-notifications, aws-credentials, grafana-admin, grafana-oidc, home-assistant-token
 - **longhorn**: nas-cifs-secret
 - **mealie**: mealie-backup-token, mealie-oidc, mealie-secrets, s3-mealie-backup-credentials
-- **moviesheet**: notify-webhook, tmdb-token
+- **moviesheet**: moviesheet-oidc, notify-webhook, tmdb-token
 - **paperless-ngx**: paperless-oidc, paperless-secrets, s3-backup-credentials, smb-credentials
 - **piaware**: piaware-secret
 - **proxmox-exporter**: pve-api-credentials
