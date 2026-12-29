@@ -1,0 +1,17 @@
+# Client secret of the Authelia client "teslamate-grafana". Only its digest sits in
+# manifests/authelia/configuration.yml, both change together:
+#
+#   authelia crypto hash generate pbkdf2 --variant sha512 --random --random.length 64
+#
+#   kubeseal --format=yaml --controller-namespace=kube-system \
+#     < manifests/teslamate/grafana-oidc-unsealed.yaml \
+#     > manifests/teslamate/grafana-oidc-sealed.yaml
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: grafana-oidc
+  namespace: teslamate
+type: Opaque
+stringData:
+  client-secret: "..."

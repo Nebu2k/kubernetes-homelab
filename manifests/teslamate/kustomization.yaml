@@ -15,6 +15,7 @@ resources:
   - database-deployment.yaml
   - mosquitto-deployment.yaml
   - teslamate-deployment.yaml
+  - grafana-oidc-sealed.yaml
   - grafana-deployment.yaml
   - database-service.yaml
   - mosquitto-service.yaml

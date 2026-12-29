@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: grafana-oidc
+  namespace: monitoring
+spec:
+  encryptedData:
+    client-secret: AgAZInK7b778+9cqF4vK9V365BjXOH7UqnJy/qI/x4Evi95lv3t3yFin5CDY+JQ3pm+wRzB2VP3tjv4I7HxydNgPM90GhfslmuUvw7kC9ypUprKtsnSWHzssmowWPa9U35ZzqyI3cX9fK0la8JPw8tO/HJr+YuwZR6k6T6ppb5EPCbvVnWFWJLnXV+9xnIVCAaA+4PIrsvxG3OJQIn5MwwH3sW7aUxI/WfdJL2cVdgvRjFdN9zFyu4VYBdshDDEV8DgbWGLR4vx0xmmihnPsgaJVEKBqGyOooHR3MTnRYI5rYEJr6NHiRqN0oUyty2Q4OELiW+fD9ynOuF5VxY84KE0lKbJjUhaiKW3+c97e7SDKmZkcAfr8cPQywJuVphXhs4FR5AC3dsSno5A754j6/Xs7BaI+us2yRtIGvbq3F3VsKGUW34BvrZjcMRZo2RNpuKFVFR49Qy9X35mF2kr+ZFosJ94nRT26hcL7+PLska6MSKEIkmom4HqmqC61Ochiz+kNpGmK480CbJlDPqvAJ6aZCmyJB5JNh1AGevxYZ7XbTOtRZBwMQxJy8nrQPAZVb+52XCjw2sB3AvHco3nze3vDijWd7Hfb/pfCQfAas5UCpYWEFREW0Bvubs0laKxXQYYwL1QUWts9UoGmfCUeTwQpgUsHJtWy69KlZcOrrz8gCpWGgujxhVG5OpDj8HFeqD4+WvoowGBpwftoG7tRoczKoB7Usw3jGa/22LYJKn3n6j9hDBkoHLWd8C44TUw5bR6N8bH212seOG0H4IKkTQ/T
+  template:
+    metadata:
+      name: grafana-oidc
+      namespace: monitoring
+    type: Opaque

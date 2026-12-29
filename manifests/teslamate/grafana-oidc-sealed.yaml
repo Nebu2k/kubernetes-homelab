@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: grafana-oidc
+  namespace: teslamate
+spec:
+  encryptedData:
+    client-secret: AgB3298nEKWgJUwJiRFHAh5Tp0MdQ6DH52aTrZeAES2wYZxyvO1K8FZYnuh96nBPORoOd/UdKtiLF9s4tBPxX3mC6po/hD+e8BE8kGQJ5bhJtKkXcdHg0lMcDfWSt5ZViGVmsd11+D6H9X/0W/a89KUG7gk89xhWvsNSt2ybkBNBFHX8gGCFF8tSyDyvc9NepA/0GsGjMZR0YaVYniLoIH9/oRQE/Hy+zf+yGHLXCiQV1cuTxAeOcGHDw8cQa4CrLu9HmfP8DdeemtvX1TxRabPhzr5gTfLI5h7BkYh3RCKt/NdGjP0aNv9gXiUeKITkSLWN6pyhntyiueFKQ/nWozY2YNOy8VJgWF8cLz7kBqoU5F+Vf2OpRS/rfrLeXBcfkJfsz/aeILT6UvsFa/lUlW3z+J6HPczgbdlhpMNroqlLh0z4WtTT5NbIQ8EMyi8vqqIZCIqi4/Hg6HsYFlPs7NVa3ud71tZwFBihcVb3uTkztrI7T22yr3Jvd69Z6IAkqnNt4qDkBfbBh67YzbdDDahhHkErNWEeTyq7AVbPluq2jK76zE8jo2k495C1hHyHrfP4ejUfB4tOZMHhN6pmZRneCsSILvoRyLIiRIoUIUua+YwKbhXXLYHwvH+jVaZmu3rMxrN9JBHW2G5QfxGXpbkYWrqL9R/zwcAZAdek3jlKzrI98GuvmRKazJGd5aybaspCt81qMkjCTnwE6BkqwoFXC/TfOKmqFLEGBCin0IsJBqi32HygcA3zCUKUln6chbn89qHq0Swe26yzcjiFiVBB
+  template:
+    metadata:
+      name: grafana-oidc
+      namespace: teslamate
+    type: Opaque

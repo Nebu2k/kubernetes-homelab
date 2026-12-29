@@ -17,6 +17,7 @@ resources:
   - aws-credentials-sealed.yaml
   - alertmanager-notifications-sealed.yaml
   - grafana-admin-sealed.yaml
+  - grafana-oidc-sealed.yaml
   - home-assistant-token-sealed.yaml
 
 # Our own Grafana dashboards. The grafana-sc-dashboard sidecar collects every

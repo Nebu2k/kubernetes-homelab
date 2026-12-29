@@ -3,5 +3,6 @@ kind: Kustomization
 namespace: argocd
 # values.yaml next to it belongs to apps/argocd.yaml, not to this kustomization.
 resources:
+  - argocd-oidc-sealed.yaml
   - ingress.yaml
   - servicemonitor.yaml
