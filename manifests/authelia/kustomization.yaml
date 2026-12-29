@@ -4,6 +4,7 @@ kind: Kustomization
 
 resources:
   - namespace.yaml
+  - clusterrolebinding.yaml
   - pvc.yaml
   - authelia-secrets-sealed.yaml
   - authelia-users-sealed.yaml

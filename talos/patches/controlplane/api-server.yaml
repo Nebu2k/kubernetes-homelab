@@ -17,6 +17,16 @@ cluster:
       - 192.168.2.22
       - 192.168.2.23
       - 127.0.0.1
+    # kubectl through Authelia, next to the client certificates. The API server
+    # starts without Authelia as well, only these logins fail then. The prefix
+    # keeps a name from there from ever matching a built-in user or group.
+    extraArgs:
+      oidc-issuer-url: https://auth.elmstreet79.de
+      oidc-client-id: kubectl
+      oidc-username-claim: preferred_username
+      oidc-username-prefix: "authelia:"
+      oidc-groups-claim: groups
+      oidc-groups-prefix: "authelia:"
     admissionControl:
       - name: PodSecurity
         configuration:
