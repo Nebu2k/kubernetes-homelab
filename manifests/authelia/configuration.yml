@@ -1,0 +1,118 @@
+# Secrets come in as AUTHELIA_*_FILE variables, see deployment.yaml.
+theme: auto
+
+server:
+  address: 'tcp://:9091/'
+  # Writes into /app, which is read-only here. The kubelet probes /api/health.
+  disable_healthcheck: true
+  endpoints:
+    authz:
+      forward-auth:
+        implementation: ForwardAuth
+        # Cookie only: an Authorization header belongs to the app behind.
+        authn_strategies:
+          - name: CookieSession
+
+log:
+  level: info
+
+telemetry:
+  metrics:
+    enabled: true
+    address: 'tcp://:9959/metrics'
+
+# The users file is a read-only secret, so passwords change in git and not in
+# the portal, see authelia-users-unsealed.yaml.example.
+authentication_backend:
+  password_reset:
+    disable: true
+  password_change:
+    disable: true
+  file:
+    path: /secrets/users/users.yml
+
+# A passkey with Face ID or Touch ID counts as both factors, a password alone
+# never does. The experimental option is announced to fail the start once its
+# successor ships, hence no automerge for minors in renovate.json5.
+webauthn:
+  display_name: elmstreet79.de
+  enable_passkey_login: true
+  experimental_enable_passkey_uv_two_factors: true
+  selection_criteria:
+    discoverability: required
+    user_verification: required
+
+totp:
+  issuer: elmstreet79.de
+
+identity_validation:
+  elevated_session:
+    skip_second_factor: true
+
+# By IP and not by user: the port forward reaches every Traefik route, and
+# strangers must not be able to lock an account.
+regulation:
+  modes:
+    - ip
+  max_retries: 5
+  find_time: 5m
+  ban_time: 15m
+
+access_control:
+  default_policy: deny
+  rules:
+    # Health paths for Gatus, all of them static or a bare OK. Not solved by
+    # the pod network: with externalTrafficPolicy: Cluster every client would
+    # come from there and the rule would silently open everything.
+    - domain:
+        - prometheus.elmstreet79.de
+        - alertmanager.elmstreet79.de
+      resources: '^/-/healthy$'
+      methods: GET
+      policy: bypass
+    - domain: home.elmstreet79.de
+      resources: '^/api/healthcheck$'
+      methods: GET
+      policy: bypass
+    - domain: teslamate-settings.elmstreet79.de
+      resources: '^/health_check$'
+      methods: GET
+      policy: bypass
+    - domain: seb-it.elmstreet79.de
+      resources: '^/healthz$'
+      methods: GET
+      policy: bypass
+    - domain:
+        - longhorn.elmstreet79.de
+        - piaware.elmstreet79.de
+      resources: '^/favicon\.ico$'
+      methods: GET
+      policy: bypass
+    - domain: fr24.elmstreet79.de
+      resources: '^/logo\.png$'
+      methods: GET
+      policy: bypass
+
+    - domain: '*.elmstreet79.de'
+      subject: 'group:admins'
+      policy: two_factor
+
+# No Redis: sessions live in memory and end with the pod.
+session:
+  cookies:
+    - domain: elmstreet79.de
+      authelia_url: https://auth.elmstreet79.de
+      default_redirection_url: https://home.elmstreet79.de
+      inactivity: 12h
+      expiration: 1d
+      remember_me: 30d
+
+storage:
+  local:
+    path: /data/db.sqlite3
+
+# Only registering the first passkey needs a one-time code:
+#   kubectl -n authelia exec deploy/authelia -- cat /data/notification.txt
+notifier:
+  filesystem:
+    filename: /data/notification.txt

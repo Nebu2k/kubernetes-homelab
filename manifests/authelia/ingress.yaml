@@ -1,0 +1,28 @@
+# The portal itself, so without the login middleware.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: authelia
+  namespace: authelia
+  annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-https-redirect@kubernetescrd
+    gethomepage.dev/enabled: "true"
+    gethomepage.dev/name: "Authelia"
+    gethomepage.dev/description: "Single Sign-on"
+    gethomepage.dev/group: "Management"
+    gethomepage.dev/icon: "authelia.png"
+    gethomepage.dev/weight: "15"
+    gethomepage.dev/pod-selector: "app=authelia"
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: auth.elmstreet79.de
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: authelia
+                port:
+                  number: 9091

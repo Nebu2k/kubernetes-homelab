@@ -1,0 +1,25 @@
+# The accounts. A password changes here and nowhere else:
+#
+#   kubectl -n authelia exec -it deploy/authelia -- authelia crypto hash generate argon2
+#
+# Put the digest in, seal, commit. Reloader restarts the pod.
+#
+#   kubeseal --format=yaml --controller-namespace=kube-system \
+#     < manifests/authelia/authelia-users-unsealed.yaml \
+#     > manifests/authelia/authelia-users-sealed.yaml
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: authelia-users
+  namespace: authelia
+type: Opaque
+stringData:
+  users.yml: |
+    users:
+      jane:
+        displayname: Jane
+        password: '$argon2id$...'
+        email: jane@example.com
+        groups:
+          - admins

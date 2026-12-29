@@ -1,0 +1,22 @@
+# No namespace: field on purpose, middleware.yaml belongs into traefik.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - namespace.yaml
+  - pvc.yaml
+  - authelia-secrets-sealed.yaml
+  - authelia-users-sealed.yaml
+  - deployment.yaml
+  - service.yaml
+  - middleware.yaml
+  - ingress.yaml
+  - networkpolicy.yaml
+  - servicemonitor.yaml
+
+# Generator for the hash suffix: a changed config rolls the pod.
+configMapGenerator:
+  - name: authelia-config
+    namespace: authelia
+    files:
+      - configuration.yml

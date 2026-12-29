@@ -1,0 +1,37 @@
+# In the traefik namespace because the dashboard's IngressRoute may only
+# reference middlewares of its own namespace (allowCrossNamespace: false).
+# Ingresses are not bound by that and put the login in front with:
+#
+#   traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authelia
+  namespace: traefik
+spec:
+  chain:
+    middlewares:
+      - name: https-redirect
+      - name: authelia-forward-auth
+---
+# A plain Ingress answers on port 80 as well, and Authelia rejects http.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: https-redirect
+  namespace: traefik
+spec:
+  redirectScheme:
+    scheme: https
+    permanent: true
+---
+# Fails closed: without Authelia the hosts behind it answer with an error.
+apiVersion: traefik.io/v1alpha1
+kind: Middleware
+metadata:
+  name: authelia-forward-auth
+  namespace: traefik
+spec:
+  forwardAuth:
+    address: http://authelia.authelia.svc.cluster.local:9091/api/authz/forward-auth
+    maxResponseBodySize: 8192

@@ -1,0 +1,14 @@
+# Passkeys, TOTP secrets and OIDC consents. Losing it means registering the
+# passkeys again, nothing more.
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: authelia-data
+  namespace: authelia
+spec:
+  accessModes:
+    - ReadWriteOnce
+  storageClassName: longhorn
+  resources:
+    requests:
+      storage: 1Gi

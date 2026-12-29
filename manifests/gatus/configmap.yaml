@@ -74,6 +74,14 @@ data:
         conditions:
           - "[STATUS] == 301"
 
+      # Down means every host behind the login middleware is down with it.
+      - name: Authelia
+        group: Cluster
+        url: "https://auth.elmstreet79.de/api/health"
+        interval: 60s
+        conditions:
+          - "[STATUS] == 200"
+
       - name: ArgoCD
         group: Cluster
         url: "https://argocd.elmstreet79.de/healthz"

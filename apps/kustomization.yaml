@@ -35,6 +35,8 @@ resources:
   # an LXC on pve (.254) defined in homelab-terraform, so neither a cluster nor
   # a pve outage can take both down at once.
   - blocky.yaml
+  # Login portal in front of the web UIs, see manifests/authelia/middleware.yaml.
+  - authelia.yaml
 
   # Exporter
   - proxmox-exporter.yaml
