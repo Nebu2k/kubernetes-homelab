@@ -1555,8 +1555,9 @@ spec:
           labels:
             severity: warning
           annotations:
-            summary: "macmini hat seit drei Tagen {{ $value }} offene macOS-Updates"
-            description: "Ansehen mit: ssh macmini 'softwareupdate --list'. Einspielen von Hand, weil ein Neustart alle vier Dienste des macmini mitnimmt."
+            summary: "macOS-Updates auf dem macmini einspielen ({{ $value }} seit ueber drei Tagen offen)"
+            action: "ssh macmini 'softwareupdate --list'"
+            description: "Einspielen von Hand, weil ein Neustart alle vier Dienste des macmini mitnimmt."
 
         # Plex fixes security holes in point releases and announces them only
         # in its forum, so the version is the signal. The server installs

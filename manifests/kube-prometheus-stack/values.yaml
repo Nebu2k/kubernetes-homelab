@@ -274,7 +274,7 @@ alertmanager:
         # number without new information.
         - match:
             alertname: MacosUpdatesPending
-          receiver: 'alerts'
+          receiver: 'todo'
           repeat_interval: 24h
         # To-dos, not incidents. Jobs post them straight to the Alertmanager
         # with an endsAt of one hour, so each one notifies exactly once
@@ -347,8 +347,9 @@ alertmanager:
               {{ range .Alerts }}{{ .Annotations.summary }}{{ with .Labels.instance }}{{ if not (match "^10\\.4[23]\\." .) }} [{{ . }}]{{ end }}{{ end }}
               {{ end }}
 
-      # Same two channels, worded as a to-do. No resolved message: the alert
-      # expires after an hour, which says nothing about the to-do being done.
+      # Same two channels, worded as a to-do. No resolved message: a posted
+      # alert expires after an hour, which says nothing about the to-do being
+      # done. The second line is the "action" annotation, else the link.
       - name: 'todo'
         sns_configs:
           - topic_arn: 'arn:aws:sns:eu-central-1:077448369105:homelab'
@@ -358,7 +359,7 @@ alertmanager:
             subject: 'Homelab To-do'
             message: |
               {{ range .Alerts }}Zu erledigen: {{ .Annotations.summary }}
-              {{ .GeneratorURL }}
+              {{ with .Annotations.action }}{{ . }}{{ else }}{{ .GeneratorURL }}{{ end }}
               {{ end }}
         telegram_configs:
           - bot_token_file: '/etc/alertmanager/secrets/alertmanager-notifications/telegram-bot-token'
@@ -367,7 +368,7 @@ alertmanager:
             send_resolved: false
             message: |-
               {{ range .Alerts }}📋 Zu erledigen: {{ .Annotations.summary }}
-              {{ .GeneratorURL }}
+              {{ with .Annotations.action }}{{ . }}{{ else }}{{ .GeneratorURL }}{{ end }}
               {{ end }}
 
       # Ping URL of the healthchecks.io check. It alarms when nothing arrives,
