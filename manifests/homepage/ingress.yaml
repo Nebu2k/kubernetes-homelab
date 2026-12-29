@@ -4,6 +4,7 @@ metadata:
   name: homepage
   namespace: homepage
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "false"
 spec:
   ingressClassName: traefik
