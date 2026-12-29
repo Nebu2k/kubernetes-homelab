@@ -126,6 +126,34 @@ spec:
               name: paperless-secrets
               key: PAPERLESS_SECRET_KEY
         
+        # Login through Authelia next to the password. It never creates an
+        # account, an existing one is connected once in its profile.
+        - name: PAPERLESS_APPS
+          value: "allauth.socialaccount.providers.openid_connect"
+        - name: PAPERLESS_SOCIALACCOUNT_ALLOW_SIGNUPS
+          value: "false"
+        - name: PAPERLESS_OIDC_CLIENT_SECRET
+          valueFrom:
+            secretKeyRef:
+              name: paperless-oidc
+              key: client-secret
+        - name: PAPERLESS_SOCIALACCOUNT_PROVIDERS
+          value: >-
+            {"openid_connect": {
+              "SCOPE": ["openid", "profile", "email"],
+              "OAUTH_PKCE_ENABLED": true,
+              "APPS": [{
+                "provider_id": "authelia",
+                "name": "Authelia",
+                "client_id": "paperless",
+                "secret": "$(PAPERLESS_OIDC_CLIENT_SECRET)",
+                "settings": {
+                  "server_url": "https://auth.elmstreet79.de",
+                  "token_auth_method": "client_secret_basic"
+                }
+              }]
+            }}
+
         # Consume sits on CIFS, where inotify does not work, so polling
         # instead of native events. Called PAPERLESS_CONSUMER_POLLING until v2.
         - name: PAPERLESS_CONSUMER_POLLING_INTERVAL
