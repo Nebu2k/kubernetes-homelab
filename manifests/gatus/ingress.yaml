@@ -11,7 +11,7 @@ metadata:
     gethomepage.dev/icon: "gatus.png"
     gethomepage.dev/weight: "30"
     gethomepage.dev/widget.type: "gatus"
-    gethomepage.dev/widget.url: "https://status.elmstreet79.de"
+    gethomepage.dev/widget.url: "http://gatus.gatus.svc.cluster.local:8080"
 spec:
   ingressClassName: traefik
   rules:

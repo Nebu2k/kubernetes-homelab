@@ -42,7 +42,7 @@ data:
     endpoints:
       - name: Homepage
         group: Cluster
-        url: "https://home.elmstreet79.de"
+        url: "https://home.elmstreet79.de/api/healthcheck"
         interval: 60s
         conditions:
           - "[STATUS] == 200"
@@ -114,7 +114,7 @@ data:
 
       - name: Longhorn
         group: Cluster
-        url: "https://longhorn.elmstreet79.de"
+        url: "https://longhorn.elmstreet79.de/favicon.ico"
         interval: 60s
         conditions:
           - "[STATUS] == 200"
@@ -165,21 +165,21 @@ data:
 
       - name: TeslaMate Settings
         group: Cluster
-        url: "https://teslamate-settings.elmstreet79.de"
+        url: "https://teslamate-settings.elmstreet79.de/health_check"
         interval: 60s
         conditions:
           - "[STATUS] == 200"
 
       - name: FR24 Feeder
         group: Cluster
-        url: "https://fr24.elmstreet79.de"
+        url: "https://fr24.elmstreet79.de/logo.png"
         interval: 60s
         conditions:
           - "[STATUS] == 200"
 
       - name: PiAware Feeder
         group: Cluster
-        url: "https://piaware.elmstreet79.de"
+        url: "https://piaware.elmstreet79.de/favicon.ico"
         interval: 60s
         conditions:
           - "[STATUS] == 200"
