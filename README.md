@@ -27,7 +27,7 @@ installs it once for the bootstrap.
 | 4 | cert-manager, longhorn |
 | 5 | csi-driver-smb, teslamate |
 | 6 | kube-prometheus-stack |
-| 7 | blocky, home-assistant, unifi-poller |
+| 7 | authelia, blocky, home-assistant, unifi-poller |
 | 8 | gatus, ripe-atlas |
 | 9 | homepage, mealie, paperless-ngx |
 | 11 | backup-monitor, proxmox-exporter, renovate-monitor, rpi5-fan, security-insights, syslog, zahlen |
@@ -42,9 +42,10 @@ installs it once for the bootstrap.
 ```text
 kubernetes-homelab/
 ├── bootstrap/root-app.yaml    # App-of-Apps, the only thing applied by hand
-├── apps/                      # 35 ArgoCD Applications, one per component (waves above)
+├── apps/                      # 36 ArgoCD Applications, one per component (waves above)
 ├── manifests/                 # what those Applications point at
 │   ├── argocd/
+│   ├── authelia/
 │   ├── backup-monitor/
 │   ├── blocky/
 │   ├── cert-manager/
@@ -155,6 +156,7 @@ it. Copy them all, then fill in the ones you actually need:
 for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; done
 ```
 
+- **authelia**: authelia-secrets, authelia-users
 - **backup-monitor**: s3-backup-monitor-credentials
 - **cert-manager**: cloudflare-api-token
 - **etcd-backup**: s3-credentials
@@ -256,6 +258,7 @@ kubectl get ingress -A
 
 | Service | URL | Notes |
 |---------|-----|-------|
+| Authelia | `https://auth.elmstreet79.de` | login portal, accounts in `manifests/authelia/` |
 | ArgoCD | `https://argocd.elmstreet79.de` | user `admin`, initial password below |
 | Homepage | `https://home.elmstreet79.de` | dashboard, ingress auto-discovery, service widgets |
 | Gatus | `https://status.elmstreet79.de` | blackbox checks from `manifests/gatus/configmap.yaml` |
@@ -353,6 +356,7 @@ or an expired key, the controller logs say which.
 | Component | Version |
 |-----------|---------|
 | ArgoCD | 10.20.14 |
+| Authelia | 4.39.28 |
 | Blocky | v0.39.0 |
 | Cert Manager | v1.22.0 |
 | csi-driver-smb | 1.20.4 |
@@ -384,6 +388,7 @@ or an expired key, the controller logs say which.
 ## 📖 Documentation
 
 - [Argo Cd](https://argoproj.github.io/argo-helm)
+- [Authelia](https://www.authelia.com/)
 - [Blocky](https://0xerr0r.github.io/blocky/latest/)
 - [Cert Manager](https://charts.jetstack.io)
 - [csi-driver-smb](https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/master/charts)
