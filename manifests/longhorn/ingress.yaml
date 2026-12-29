@@ -5,6 +5,7 @@ metadata:
   name: longhorn
   namespace: longhorn-system
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Longhorn"
     gethomepage.dev/description: "Distributed Storage"
