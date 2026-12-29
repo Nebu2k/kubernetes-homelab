@@ -147,6 +147,36 @@ grafana:
     userKey: admin-user
     passwordKey: admin-password
 
+  # Login through Authelia. The login form stays for the local admin, which the
+  # homepage widget and an Authelia outage need.
+  grafana.ini:
+    server:
+      root_url: https://grafana.elmstreet79.de
+    auth.generic_oauth:
+      enabled: true
+      name: Authelia
+      icon: signin
+      client_id: grafana
+      client_secret: $__file{/etc/secrets/oidc/client-secret}
+      scopes: openid profile email groups
+      auth_url: https://auth.elmstreet79.de/api/oidc/authorization
+      token_url: https://auth.elmstreet79.de/api/oidc/token
+      api_url: https://auth.elmstreet79.de/api/oidc/userinfo
+      auth_style: InHeader
+      use_pkce: true
+      login_attribute_path: preferred_username
+      name_attribute_path: name
+      role_attribute_path: contains(groups[*], 'admins') && 'GrafanaAdmin'
+      role_attribute_strict: true
+      allow_assign_grafana_admin: true
+
+  extraSecretMounts:
+    - name: oidc
+      secretName: grafana-oidc
+      mountPath: /etc/secrets/oidc
+      defaultMode: 0440
+      readOnly: true
+
   nodeSelector:
     node-role.kubernetes.io/worker: worker
   
