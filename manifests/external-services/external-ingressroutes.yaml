@@ -84,7 +84,7 @@ metadata:
   name: plex
   namespace: external-services
 spec:
-  entryPoints: [websecure]
+  entryPoints: [websecure, public-https]
   routes:
     - match: Host(`plex.elmstreet79.de`)
       kind: Rule

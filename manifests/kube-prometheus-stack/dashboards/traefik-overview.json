@@ -22,7 +22,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure\"}[5m]))",
+          "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure|public-http|public-https\"}[5m]))",
           "instant": true
         }
       ],
@@ -48,7 +48,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure\",code=~\"5..\"}[5m])) / clamp_min(sum(rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure\"}[5m])), 0.0001)",
+          "expr": "sum(rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure|public-http|public-https\",code=~\"5..\"}[5m])) / clamp_min(sum(rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure|public-http|public-https\"}[5m])), 0.0001)",
           "instant": true
         }
       ],
@@ -86,7 +86,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"websecure\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=~\"websecure|public-https\"}[5m])))",
           "instant": true
         }
       ],
@@ -122,7 +122,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(traefik_open_connections{entrypoint=~\"web|websecure\"})",
+          "expr": "sum(traefik_open_connections{entrypoint=~\"web|websecure|public-http|public-https\"})",
           "instant": true
         }
       ],
@@ -238,7 +238,7 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum by (klasse) (label_replace(label_replace(label_replace(sum by (code) (rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure\"}[5m])), \"klasse\", \"${1}xx\", \"code\", \"([0-9])[0-9][0-9]\"), \"klasse\", \"offen\", \"code\", \"0\"), \"klasse\", \"sonstige\", \"klasse\", \"^$\"))",
+          "expr": "sum by (klasse) (label_replace(label_replace(label_replace(sum by (code) (rate(traefik_entrypoint_requests_total{entrypoint=~\"web|websecure|public-http|public-https\"}[5m])), \"klasse\", \"${1}xx\", \"code\", \"([0-9])[0-9][0-9]\"), \"klasse\", \"offen\", \"code\", \"0\"), \"klasse\", \"sonstige\", \"klasse\", \"^$\"))",
           "legendFormat": "{{klasse}}"
         }
       ],
@@ -284,19 +284,19 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.5, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"websecure\"}[5m])))",
+          "expr": "histogram_quantile(0.5, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=~\"websecure|public-https\"}[5m])))",
           "legendFormat": "p50"
         },
         {
           "refId": "B",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"websecure\"}[5m])))",
+          "expr": "histogram_quantile(0.95, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=~\"websecure|public-https\"}[5m])))",
           "legendFormat": "p95"
         },
         {
           "refId": "C",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=\"websecure\"}[5m])))",
+          "expr": "histogram_quantile(0.99, sum by (le) (rate(traefik_entrypoint_request_duration_seconds_bucket{entrypoint=~\"websecure|public-https\"}[5m])))",
           "legendFormat": "p99"
         }
       ],
@@ -324,13 +324,13 @@
         {
           "refId": "A",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(traefik_entrypoint_requests_bytes_total{entrypoint=~\"web|websecure\"}[5m]))",
+          "expr": "sum(rate(traefik_entrypoint_requests_bytes_total{entrypoint=~\"web|websecure|public-http|public-https\"}[5m]))",
           "legendFormat": "rein"
         },
         {
           "refId": "B",
           "datasource": { "type": "prometheus", "uid": "prometheus" },
-          "expr": "sum(rate(traefik_entrypoint_responses_bytes_total{entrypoint=~\"web|websecure\"}[5m]))",
+          "expr": "sum(rate(traefik_entrypoint_responses_bytes_total{entrypoint=~\"web|websecure|public-http|public-https\"}[5m]))",
           "legendFormat": "raus"
         }
       ],

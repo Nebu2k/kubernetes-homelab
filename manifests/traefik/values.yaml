@@ -104,12 +104,16 @@ ingressRoute:
       - name: authelia
 
 ports:
+  # web and websecure serve LAN and VPN. asDefault keeps every route that names
+  # no entrypoint off the public ones below.
   web:
+    asDefault: true
     port: 80
     exposedPort: 80
     expose:
       default: true
   websecure:
+    asDefault: true
     port: 443
     exposedPort: 443
     expose:
@@ -117,6 +121,27 @@ ports:
     http3:
       enabled: false
     # Since chart 41 tls lives under http.
+    http:
+      tls:
+        enabled: true
+  # The router forwards 80 and 443 from the internet to these two. Publishing a
+  # service means naming them in its route, see Home Assistant.
+  public-http:
+    port: 8000
+    exposedPort: 8000
+    expose:
+      default: true
+    transport:
+      lifeCycle:
+        requestAcceptGraceTimeout: 5s
+  public-https:
+    port: 8443
+    exposedPort: 8443
+    expose:
+      default: true
+    transport:
+      lifeCycle:
+        requestAcceptGraceTimeout: 5s
     http:
       tls:
         enabled: true
