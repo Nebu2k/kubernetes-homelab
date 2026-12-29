@@ -10,6 +10,18 @@ configs:
     accounts.readonly: apiKey
     timeout.reconciliation: 30s
 
+    # Login through Authelia. The local admin stays enabled for an outage of it,
+    # otherwise the way to repair Authelia would lead through Authelia.
+    oidc.config: |
+      name: Authelia
+      issuer: https://auth.elmstreet79.de
+      clientID: argocd
+      clientSecret: $argocd-oidc:client-secret
+      requestedScopes: [openid, profile, email, groups]
+      enableUserInfoGroups: true
+      userInfoPath: /api/oidc/userinfo
+      userInfoCacheExpiration: 5m
+
     # ArgoCD's built-in default exclusion list, minus core/Endpoints: the
     # hand-written Endpoints in manifests/external-services/ would otherwise
     # never be created, while their Application still reports Synced/Healthy.
@@ -71,7 +83,9 @@ configs:
     server.insecure: true
 
   rbac:
-    policy.csv: "g, readonly, role:readonly"
+    policy.csv: |
+      g, readonly, role:readonly
+      g, admins, role:admin
 
 # Only the *-metrics Services. Their ServiceMonitors live in this directory
 # (servicemonitor.yaml): the CRD arrives with kube-prometheus-stack, so the
