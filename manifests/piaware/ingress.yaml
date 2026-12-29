@@ -4,6 +4,7 @@ metadata:
   name: piaware
   namespace: piaware
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "FlightAware"
     gethomepage.dev/description: "PiAware Feeder-Status"

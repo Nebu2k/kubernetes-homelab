@@ -4,6 +4,7 @@ metadata:
   name: fr24feed
   namespace: fr24
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "FlightRadar24"
     gethomepage.dev/description: "Flight Tracking Feeder"
