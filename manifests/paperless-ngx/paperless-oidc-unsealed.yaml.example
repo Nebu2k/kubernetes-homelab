@@ -1,0 +1,17 @@
+# Client secret of the Authelia client "paperless". Only its digest sits in
+# manifests/authelia/configuration.yml, both change together:
+#
+#   authelia crypto hash generate pbkdf2 --variant sha512 --random --random.length 64
+#
+#   kubeseal --format=yaml --controller-namespace=kube-system \
+#     < manifests/paperless-ngx/paperless-oidc-unsealed.yaml \
+#     > manifests/paperless-ngx/paperless-oidc-sealed.yaml
+---
+apiVersion: v1
+kind: Secret
+metadata:
+  name: paperless-oidc
+  namespace: paperless-ngx
+type: Opaque
+stringData:
+  client-secret: "..."

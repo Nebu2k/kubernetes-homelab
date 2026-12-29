@@ -12,6 +12,7 @@ resources:
   - service.yaml
   - ingress.yaml
   - mealie-secrets-sealed.yaml
+  - mealie-oidc-sealed.yaml
   - networkpolicy.yaml
   - backup-cronjob.yaml
   - s3-mealie-backup-credentials-sealed.yaml

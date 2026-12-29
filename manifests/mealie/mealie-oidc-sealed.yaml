@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: mealie-oidc
+  namespace: mealie
+spec:
+  encryptedData:
+    client-secret: AgADI+r1EJu08oYe8cqUfTwayZm7zUsNVoFozcPy8tFDOmx1DwkpIGeb+Tt417tDRHlj1SL56F2ZTYZUDH8ntDYqwdaVdS+Yes5IHT3pp4E9LaLVMeeI7D1itJTAv7MzKvY/8/fNQ0BRQpNMSvjyJBmOGAncjcwZbTCyZIambndEArmFmdT8nPjGr8Slisx5EWQceaydOInZvPM9lEkBAQZe2+N6v859FlErfGyVlwP84srUXvw/J8e3tPP8BcgYdfjL+8h2hnK2hLGGsPkQQqLanx9VIsBGhmxF7q4KXVmXirG652/C/FkojeA4xCwM9xA5ay/vD9TjYufWRt+zAedmD5t7Bzx92MR2O50KV2bOic/0vHmsKIII6UIyIYMzIsSt8z3rLQ0JiuRFpLMFT+uOfPt5b5Hx36FkwTUYPpB1QIalf062ZFJ6JTHFzaQe6uDJTe4kmkd3T0/vkRTAzdqg5RodfWc9EZTsVmuxKEsyWJu367pkpWQS9R6AJV1DDvb8FDRJXWTQtzWKPL2aGNo5P+5RVyjdidmMe9MuvnBfzVPUa1rsyEj1ao2wZOjNyOaS9X8pdDRz6MxBUr0TjipQXKsoFfuxYr0IboMMUJbktKjzI9Kyn2y5acMMkMc+UAduShT8+MhwUBJoVCbm9ZeuiZV90F50COOOYq2hSd8zi1ziN8ysWiM8Oc89Uctefg+ck8ILo3hkYtTQ18qcyZNoekU5fs6N8sMSCpc5kiK4o7gxVJnS+q+MvT9CGlXY5X3M+UF8hQ2rQzs396or0giR
+  template:
+    metadata:
+      name: mealie-oidc
+      namespace: mealie
+    type: Opaque

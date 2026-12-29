@@ -127,10 +127,10 @@ identity_providers:
         rules:
           - subject: 'group:admins'
             policy: two_factor
-    # Grafana takes role and login from the ID token instead of userinfo.
+    # For apps that only read the ID token and never ask userinfo.
     claims_policies:
-      grafana:
-        id_token: [groups, email, name, preferred_username]
+      id_token:
+        id_token: [groups, email, email_verified, name, preferred_username]
     # The client secrets are in the namespaces of the apps, here only digests.
     clients:
       - client_id: grafana
@@ -140,7 +140,7 @@ identity_providers:
         pre_configured_consent_duration: 1y
         require_pkce: true
         pkce_challenge_method: S256
-        claims_policy: grafana
+        claims_policy: id_token
         redirect_uris:
           - https://grafana.elmstreet79.de/login/generic_oauth
         scopes: [openid, profile, email, groups]
@@ -151,7 +151,7 @@ identity_providers:
         pre_configured_consent_duration: 1y
         require_pkce: true
         pkce_challenge_method: S256
-        claims_policy: grafana
+        claims_policy: id_token
         redirect_uris:
           - https://teslamate.elmstreet79.de/login/generic_oauth
         scopes: [openid, profile, email, groups]
@@ -162,6 +162,27 @@ identity_providers:
         pre_configured_consent_duration: 1y
         redirect_uris:
           - https://argocd.elmstreet79.de/auth/callback
+        scopes: [openid, profile, email, groups]
+      - client_id: mealie
+        client_name: Mealie
+        client_secret: '$pbkdf2-sha512$310000$Zhdj8iIgav6KuP4MmwvSVw$GNNW2ndyqVNj/gzqxnJCH9NDpxiBww3HAS3TvVcK1ilNzrv9D1DnW/Kf5yrzXWYlQuKzKgMdBepDQ3tTKGJwyg'
+        authorization_policy: admins
+        pre_configured_consent_duration: 1y
+        require_pkce: true
+        pkce_challenge_method: S256
+        claims_policy: id_token
+        redirect_uris:
+          - https://mealie.elmstreet79.de/login
+        scopes: [openid, profile, email, groups]
+      - client_id: paperless
+        client_name: paperless-ngx
+        client_secret: '$pbkdf2-sha512$310000$iOpPfbU2xqJpnqLXBQrchw$Ka8ifYmfCJMIqscYHwaDw0a.kEh3i8YM9FV0jQVig.lKMlW.RBsuXCYewWf8DkrZ.Pnc.jKG8yUr924Zx4ldtQ'
+        authorization_policy: admins
+        pre_configured_consent_duration: 1y
+        require_pkce: true
+        pkce_challenge_method: S256
+        redirect_uris:
+          - https://paperless.elmstreet79.de/accounts/oidc/authelia/login/callback/
         scopes: [openid, profile, email, groups]
       # No secret to store: Proxmox does PKCE and gets by as a public client.
       - client_id: proxmox

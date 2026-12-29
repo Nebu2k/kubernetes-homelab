@@ -1,0 +1,14 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  name: paperless-oidc
+  namespace: paperless-ngx
+spec:
+  encryptedData:
+    client-secret: AgAUGPi1Z+lzPiSJJFWn2Nd4iWRJs05Wa/TqVxwBRbaiK4SphwSMbv6jE+GGpQuNcWjL1m2g+YySOhhFASf/BCTA37jcIhxuDzOug3/AWgMt48dI6g5euHlMF1hOzSEYtYx+gWdnjYxk9nqxeLn4DiIPhngcctIUjYoGEFPsBR0tT1kM5HXHNu7StlsqvjLn3BIhqCUXdys9PfPJ4lBgf19dbNTUwIJRSPIaiP2Mm1NHZ2/GuNAElvK5EQG/gN3BuV3TNSF1Z4POoGReDtZJTH8j4F0L3JtmyYjyFEsAOfB0ajN1nHMcti/tKeZ9JhFCbrp8n4tAPfJpQ4A2axcWxaAFu4ycipcljlRs0z2vlmJavInihm79sX2MPTURec3u9LJPF39i8u/ARA5dwaDTXJoqg/J203nsPkD05SAjJbQUrKX8MpRbprWUns5+mHYS7GRF6QZfU5h1NSI0h1ORLKridQx4WLDdbQCwO4idW2JImQIebiO8SyvgEujoYi3s3on7DDxprMzsuHFByRRFm5uivCPp3RIA34PXH4ZKX+5Td9h4TPWeiCS/xvdm9H1AU2Cs/aHRibXQiA72opeImE69aYpX0FDUhWNoS6r+RaGFFGoOv8wZaBdSHsWevJ1gOpceb2YYw2aLLWSxXl135CXJH9VN+05ab20LNLVudhal9aCpTAC/X6Rv6NEsPEcUti/kAn68S7/o+C/d00JZrd38cZGObiO1lF2dJEc5lHfbIxL51zuBfBWLLaHIgeFUGS0S4xOpYHusgsXjscyIJgqX
+  template:
+    metadata:
+      name: paperless-oidc
+      namespace: paperless-ngx
+    type: Opaque
