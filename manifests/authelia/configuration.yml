@@ -49,8 +49,8 @@ identity_validation:
   elevated_session:
     skip_second_factor: true
 
-# By IP and not by user: the port forward reaches every Traefik route, and
-# strangers must not be able to lock an account.
+# By IP and not by user: whoever reaches the portal must not be able to lock an
+# account.
 regulation:
   modes:
     - ip

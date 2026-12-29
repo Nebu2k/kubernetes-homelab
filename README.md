@@ -254,8 +254,8 @@ kubectl get ingress -A
 
 ℹ️ **Exposure model**: Traefik (MetalLB LoadBalancer `192.168.2.250`) is the single ingress for cluster and external hosts, routing by SNI/Host. TLS is one wildcard cert `*.elmstreet79.de` from cert-manager (Let's Encrypt DNS-01 via Cloudflare), served as the Traefik default.
 
-- **Public**: host has a Cloudflare CNAME → `nebu2k.ipv64.net`, managed in Terraform. One router port-forward (80+443 → `192.168.2.250`) covers all public hosts.
-- **Internal/VPN-only**: no Cloudflare record. Reached via split-horizon DNS (wildcard rewrite `*.elmstreet79.de → 192.168.2.250`) over LAN/WireGuard.
+- **Public**: the route names Traefik's `public-http`/`public-https` entrypoints and the host has a Cloudflare CNAME → `nebu2k.ipv64.net`. The router forwards 80 and 443 to those entrypoints (`192.168.2.250:8000`/`8443`).
+- **Internal/VPN-only**: every other route. It sits on `web`/`websecure` (80/443), reached via split-horizon DNS (wildcard rewrite `*.elmstreet79.de → 192.168.2.250`) over LAN/WireGuard.
 
 | Service | URL | Notes |
 |---------|-----|-------|
@@ -277,15 +277,18 @@ kubectl -n argocd get secret argocd-initial-admin-secret \
 Gatus does **not** alert by itself: it exports Prometheus metrics, the rules live
 in the `gatus` group of `manifests/kube-prometheus-stack/prometheus-rules.yaml`.
 
-**Which services are public:** a service is public exactly when it has a
-Cloudflare record, there is no wildcard A-record. Today that is `www`,
-`homeassistant`, `teslamate`, `plex` and `dreambox`; the apex 301-redirects to
-`www`, and Plex additionally has a direct `32400` port-forward for native apps.
-Everything else (ArgoCD, Grafana, Prometheus, Alertmanager, Longhorn, Gatus,
-Homepage, Paperless, plus external hosts like `unifi`, `pve`, `nas`) is
-internal. To publish a service, add its host to `public_hosts` in
-`homelab-terraform/cloudflare/` and `terraform apply`. Nothing else, the single
-port-forward covers all.
+**Which services are public:** Home Assistant and Plex, which additionally has a
+direct `32400` port-forward for native apps. `www` is a Cloudflare Worker and the
+apex redirects to it. Everything else is internal. A missing DNS record alone
+protects nothing, because whoever reaches the public IP chooses the Host header:
+what keeps a service internal is that its route does not name the public
+entrypoints.
+
+To publish a service, do both: add its host to `public_hosts` in
+`homelab-terraform/cloudflare/` and `terraform apply`, and name the entrypoints
+in its route. An Ingress takes
+`traefik.ingress.kubernetes.io/router.entrypoints: web,websecure,public-http,public-https`,
+an IngressRoute `entryPoints: [websecure, public-https]`.
 
 ## 🔧 Management
 
