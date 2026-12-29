@@ -196,3 +196,17 @@ identity_providers:
         redirect_uris:
           - https://pve.elmstreet79.de
         scopes: [openid, profile, email, groups]
+      # kubelogin on the Mac, it listens there for the answer.
+      - client_id: kubectl
+        client_name: kubectl
+        public: true
+        token_endpoint_auth_method: none
+        authorization_policy: admins
+        pre_configured_consent_duration: 1y
+        require_pkce: true
+        pkce_challenge_method: S256
+        claims_policy: id_token
+        redirect_uris:
+          - http://localhost:8000
+          - http://localhost:18000
+        scopes: [openid, profile, email, groups]
