@@ -156,13 +156,14 @@ it. Copy them all, then fill in the ones you actually need:
 for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; done
 ```
 
+- **argocd**: argocd-oidc
 - **authelia**: authelia-secrets, authelia-users
 - **backup-monitor**: s3-backup-monitor-credentials
 - **cert-manager**: cloudflare-api-token
 - **etcd-backup**: s3-credentials
 - **fr24**: fr24-secret
 - **home-assistant**: s3-archive-credentials, wol-ssh-key
-- **kube-prometheus-stack**: alertmanager-notifications, aws-credentials, grafana-admin, home-assistant-token
+- **kube-prometheus-stack**: alertmanager-notifications, aws-credentials, grafana-admin, grafana-oidc, home-assistant-token
 - **longhorn**: nas-cifs-secret
 - **mealie**: mealie-backup-token, mealie-secrets, s3-mealie-backup-credentials
 - **moviesheet**: notify-webhook, tmdb-token
@@ -172,7 +173,7 @@ for f in manifests/*/*-unsealed.yaml.example; do cp -n "$f" "${f%.example}"; don
 - **readsb**: feeder-uuid-secret, readsb-secret
 - **renovate-monitor**: renovate-dispatch-token
 - **security-insights**: cloudflare-insights-token
-- **teslamate**: s3-backup-credentials, teslamate-secret
+- **teslamate**: grafana-oidc, s3-backup-credentials, teslamate-secret
 - **unifi-poller**: unifi-config
 - **zahlen**: apple-ads-key, asc-sales-key
 
