@@ -46,3 +46,15 @@ patches:
       - op: add
         path: /spec/template/spec/containers/0/env/-
         value: { name: MOVIESHEET_URL, value: "https://filme.elmstreet79.de" }
+      # The login. Without these three MovieSheet is open again.
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: MOVIESHEET_OIDC_ISSUER, value: "https://auth.elmstreet79.de" }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value: { name: MOVIESHEET_OIDC_CLIENT_ID, value: moviesheet }
+      - op: add
+        path: /spec/template/spec/containers/0/env/-
+        value:
+          name: MOVIESHEET_OIDC_CLIENT_SECRET
+          valueFrom: { secretKeyRef: { name: moviesheet-oidc, key: client-secret } }
