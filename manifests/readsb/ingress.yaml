@@ -4,6 +4,7 @@ metadata:
   name: readsb
   namespace: adsb
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "ADS-B"
     gethomepage.dev/description: "tar1090 Flugkarte"
