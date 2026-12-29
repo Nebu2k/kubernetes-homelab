@@ -4,6 +4,7 @@ metadata:
   name: gatus
   namespace: gatus
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "Gatus"
     gethomepage.dev/description: "Status & Uptime"
