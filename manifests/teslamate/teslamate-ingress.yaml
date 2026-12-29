@@ -4,6 +4,7 @@ metadata:
   name: teslamate
   namespace: teslamate
   annotations:
+    traefik.ingress.kubernetes.io/router.middlewares: traefik-authelia@kubernetescrd
     gethomepage.dev/enabled: "true"
     gethomepage.dev/name: "TeslaMate Settings"
     gethomepage.dev/description: "Tesla Tracking & Analytics"
