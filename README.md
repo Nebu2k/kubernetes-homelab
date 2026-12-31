@@ -368,7 +368,7 @@ or an expired key, the controller logs say which.
 | Gatus | v5.38.0 |
 | Home Assistant | 2026.12.4 |
 | Homepage | v2.11.0 |
-| kube-prometheus-stack | 96.11.0 |
+| kube-prometheus-stack | 96.11.1 |
 | Longhorn | 1.13.1 |
 | Mealie | v3.33.0 |
 | MetalLB | 0.16.2 |
