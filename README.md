@@ -359,7 +359,7 @@ or an expired key, the controller logs say which.
 
 | Component | Version |
 |-----------|---------|
-| ArgoCD | 10.20.14 |
+| ArgoCD | 10.20.15 |
 | Authelia | 4.39.28 |
 | Blocky | v0.39.0 |
 | Cert Manager | v1.22.0 |
