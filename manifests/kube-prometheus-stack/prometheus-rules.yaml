@@ -1788,6 +1788,40 @@ spec:
             summary: "Die SMART-Werte von pve sind nicht mehr frisch"
             description: "nvme.prom ist aelter als eine Stunde oder ganz weg, obwohl der Timer alle 15 Minuten laeuft. Solange das so ist, sind alle Nvme*-Alerts blind und ein Plattenfehler faellt nur noch smartd auf. Pruefen: ssh pve 'systemctl list-timers prometheus-node-exporter-nvme.timer && ls -l /var/lib/prometheus/node-exporter/'"
 
+    # ECC on pve, counted by the kernel's EDAC driver since the Ryzen PRO 5650G.
+    # The Blocky LXC shares the host kernel and exports the same counters, so
+    # every rule aggregates without instance, otherwise each error arrives twice.
+    - name: proxmox-memory
+      interval: 60s
+      rules:
+        # The window asks for NEW errors: the counter only resets on a reboot.
+        - alert: EccCorrectableErrors
+          expr: max by (controller) (increase(node_edac_correctable_errors_total[24h])) > 0
+          labels:
+            severity: warning
+          annotations:
+            summary: "pve hat Speicherfehler korrigiert"
+            description: "{{ $value | printf \"%.0f\" }} von ECC korrigierte Bitfehler in 24h, Daten sind keine verloren. Ein einzelner Fehler ist Zufall, wiederkehrende heissen: ein Riegel stirbt oder sitzt schlecht. Welcher: ssh pve 'grep -H . /sys/devices/system/edac/mc/mc0/*/dimm_ce_count'"
+
+        - alert: EccUncorrectableErrors
+          expr: max by (controller) (increase(node_edac_uncorrectable_errors_total[24h])) > 0
+          labels:
+            severity: critical
+          annotations:
+            summary: "pve hat nicht korrigierbare Speicherfehler"
+            description: "{{ $value | printf \"%.0f\" }} Fehler in 24h, die ECC nur noch erkennen konnte. Daten im RAM waren falsch, betroffen sein koennen talos-cp-1 samt etcd und Longhorn-Repliken. Riegel tauschen, bis dahin talos-cp-1 drainen. Welcher: ssh pve 'grep -H . /sys/devices/system/edac/mc/mc0/*/dimm_ue_count; journalctl -k -g EDAC'"
+
+        # Net below both rules: a BIOS reset or a CPU without ECC makes the
+        # driver not bind, and then the counters are gone instead of above zero.
+        - alert: EccReportingMissing
+          expr: absent(node_edac_correctable_errors_total) and on () (pve_node_up == 1)
+          for: 1h
+          labels:
+            severity: warning
+          annotations:
+            summary: "pve meldet keine ECC-Werte mehr"
+            description: "pve laeuft, aber der EDAC-Treiber liefert keine Zaehler, der Speicher ist also vermutlich ohne Fehlerkorrektur. Meist hat ein BIOS-Update oder -Reset ECC abgeschaltet. Pruefen: ssh pve 'dmidecode -t 16 | grep Correction; dmesg | grep -i edac'"
+
     # ArgoCD is the one component nothing else watches: it rolls out every
     # other app, but a sync that keeps failing is only visible in its own UI.
     #
